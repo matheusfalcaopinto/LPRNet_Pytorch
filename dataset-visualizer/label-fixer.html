@@ -1,0 +1,1761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>YOLO Label Fixer - Batch Plate Review</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-50: #eff6ff; --primary-100: #dbeafe; --primary-200: #bfdbfe;
+            --primary-300: #93c5fd; --primary-400: #60a5fa; --primary-500: #3b82f6;
+            --accent: #6366f1; --accent-hover: #818cf8; --accent-light: rgba(99, 102, 241, 0.15);
+            --success: #10b981; --success-light: rgba(16, 185, 129, 0.15);
+            --warning: #f59e0b; --warning-light: rgba(245, 158, 11, 0.15);
+            --danger: #ef4444; --danger-light: rgba(239, 68, 68, 0.15);
+            --info: #06b6d4; --info-light: rgba(6, 182, 212, 0.15);
+            --bg-base: #0f1115; --bg-elevated: #181a20; --bg-surface: #1f2128;
+            --bg-card: #252830; --bg-hover: #2a2d36; --bg-active: #323642;
+            --border-subtle: rgba(255, 255, 255, 0.06); --border-default: rgba(255, 255, 255, 0.1);
+            --text-primary: #f8fafc; --text-secondary: #94a3b8; --text-tertiary: #64748b;
+            --plate-old: #ec4899; --plate-new: #8b5cf6;
+            --radius-sm: 6px; --radius-md: 8px; --radius-lg: 12px; --radius-xl: 16px;
+            --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem;
+            --space-5: 1.25rem; --space-6: 1.5rem; --space-8: 2rem;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg-base); color: var(--text-primary); height: 100vh; overflow: hidden; font-size: 14px; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg-elevated); }
+        ::-webkit-scrollbar-thumb { background: var(--bg-hover); border-radius: var(--radius-full); }
+
+        .app { display: flex; flex-direction: column; height: 100vh; }
+
+        /* Header */
+        .header {
+            height: 64px; background: var(--bg-elevated); border-bottom: 1px solid var(--border-default);
+            display: flex; align-items: center; justify-content: space-between; padding: 0 var(--space-6);
+        }
+        .logo { display: flex; align-items: center; gap: var(--space-3); }
+        .logo-icon { width: 40px; height: 40px; background: linear-gradient(135deg, var(--accent) 0%, var(--primary-500) 100%); border-radius: var(--radius-lg); display: flex; align-items: center; justify-content: center; font-size: 20px; }
+        .logo h1 { font-size: 1.125rem; font-weight: 700; }
+        .logo p { font-size: 0.75rem; color: var(--text-tertiary); }
+        .nav-links { display: flex; gap: var(--space-4); }
+        .nav-link { color: var(--text-secondary); text-decoration: none; font-size: 0.875rem; font-weight: 500; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); transition: all 150ms; }
+        .nav-link:hover, .nav-link.active { color: var(--text-primary); background: var(--bg-hover); }
+
+        /* Main Layout */
+        .main { flex: 1; display: flex; overflow: hidden; }
+        .sidebar { width: 320px; background: var(--bg-elevated); border-right: 1px solid var(--border-default); overflow-y: auto; }
+        .content { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+
+        /* Sidebar Sections */
+        .sidebar-section { padding: var(--space-5); border-bottom: 1px solid var(--border-subtle); }
+        .section-title { font-size: 0.75rem; font-weight: 700; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: var(--space-4); }
+
+        /* Stats */
+        .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+        .stat-card { background: var(--bg-card); border: 1px solid var(--border-default); border-radius: var(--radius-lg); padding: var(--space-4); }
+        .stat-value { font-size: 1.5rem; font-weight: 700; }
+        .stat-value.plate-old { color: var(--plate-old); }
+        .stat-value.plate-new { color: var(--plate-new); }
+        .stat-value.success { color: var(--success); }
+        .stat-value.warning { color: var(--warning); }
+        .stat-label { font-size: 0.75rem; color: var(--text-tertiary); margin-top: var(--space-1); }
+
+        /* Filter Controls */
+        .filter-group { margin-bottom: var(--space-4); }
+        .filter-label { font-size: 0.8125rem; font-weight: 600; color: var(--text-secondary); margin-bottom: var(--space-2); display: block; }
+        .filter-select, .filter-input {
+            width: 100%; padding: var(--space-3); background: var(--bg-card); border: 1px solid var(--border-default);
+            color: var(--text-primary); border-radius: var(--radius-md); font-size: 0.875rem;
+        }
+        .filter-select:focus { outline: none; border-color: var(--accent); }
+
+        /* Sort Options */
+        .sort-options { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+        .sort-btn {
+            padding: var(--space-2) var(--space-3); background: var(--bg-card); border: 1px solid var(--border-default);
+            border-radius: var(--radius-md); color: var(--text-secondary); font-size: 0.75rem; font-weight: 600;
+            cursor: pointer; transition: all 150ms;
+        }
+        .sort-btn:hover { border-color: var(--accent); color: var(--text-primary); }
+        .sort-btn.active { background: var(--accent); border-color: var(--accent); color: white; }
+
+        /* Batch Actions */
+        .batch-actions { display: flex; flex-direction: column; gap: var(--space-3); }
+        .batch-btn {
+            padding: var(--space-4); background: var(--bg-card); border: 1px solid var(--border-default);
+            border-radius: var(--radius-lg); cursor: pointer; transition: all 150ms;
+            display: flex; align-items: center; gap: var(--space-3);
+        }
+        .batch-btn:hover { border-color: var(--accent); background: var(--accent-light); }
+        .batch-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .batch-btn-icon { font-size: 1.25rem; }
+        .batch-btn-content { text-align: left; }
+        .batch-btn-title { font-weight: 600; font-size: 0.875rem; }
+        .batch-btn-desc { font-size: 0.75rem; color: var(--text-tertiary); }
+
+        /* Button Styles */
+        .btn {
+            padding: var(--space-2) var(--space-4);
+            background: var(--bg-card);
+            border: 1px solid var(--border-default);
+            border-radius: var(--radius-md);
+            color: var(--text-primary);
+            font-size: 0.875rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 150ms;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: var(--space-2);
+        }
+        .btn:hover { background: var(--bg-hover); border-color: var(--accent); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: white;
+        }
+        .btn-primary:hover { background: var(--accent-hover); }
+        .btn-block { width: 100%; }
+
+        /* AI Model Upload */
+        .model-status {
+            display: flex; align-items: center; gap: var(--space-3);
+            padding: var(--space-4); background: var(--bg-card);
+            border: 1px solid var(--border-default); border-radius: var(--radius-lg);
+            margin-bottom: var(--space-4);
+        }
+        .model-status.loaded { border-color: var(--success); background: var(--success-light); }
+        .model-status-icon { font-size: 1.5rem; }
+        .model-status-text { flex: 1; }
+        .model-status-title { font-weight: 600; font-size: 0.9375rem; }
+        .model-status-desc { font-size: 0.75rem; color: var(--text-tertiary); margin-top: 2px; }
+
+        .upload-zone {
+            border: 2px dashed var(--border-default); border-radius: var(--radius-xl);
+            padding: var(--space-6); text-align: center; transition: all 150ms;
+            cursor: pointer; background: var(--bg-card);
+        }
+        .upload-zone:hover { border-color: var(--accent); background: var(--accent-light); }
+        .upload-icon { font-size: 2.5rem; margin-bottom: var(--space-3); }
+        .upload-text { font-weight: 600; }
+        .upload-hint { font-size: 0.8125rem; color: var(--text-tertiary); margin-top: var(--space-1); }
+        .file-input { display: none; }
+
+        /* Settings */
+        .setting-group { margin-bottom: var(--space-4); }
+        .setting-label {
+            display: block; font-size: 0.8125rem; font-weight: 600;
+            color: var(--text-secondary); margin-bottom: var(--space-2);
+        }
+        .slider-container { display: flex; align-items: center; gap: var(--space-3); }
+        .slider {
+            flex: 1; -webkit-appearance: none; height: 6px;
+            background: var(--bg-hover); border-radius: var(--radius-full); outline: none;
+        }
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none; width: 18px; height: 18px;
+            background: var(--accent); border-radius: 50%; cursor: pointer;
+        }
+        .slider::-moz-range-thumb {
+            width: 18px; height: 18px;
+            background: var(--accent); border-radius: 50%; cursor: pointer; border: none;
+        }
+        .slider-value {
+            min-width: 50px; text-align: right; font-weight: 600; color: var(--accent);
+        }
+
+        /* Content Header */
+        .content-header {
+            padding: var(--space-4) var(--space-6); background: var(--bg-surface); border-bottom: 1px solid var(--border-default);
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .selection-info { display: flex; align-items: center; gap: var(--space-4); }
+        .selection-count { font-size: 0.9375rem; }
+        .selection-count strong { color: var(--accent); }
+
+        /* Plate Grid */
+        .plate-grid {
+            flex: 1; overflow-y: auto; padding: var(--space-6);
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: var(--space-5);
+        }
+
+        /* Plate Card */
+        .plate-card {
+            background: var(--bg-card); border: 2px solid var(--border-default); border-radius: var(--radius-xl);
+            overflow: hidden; transition: all 150ms; position: relative;
+            min-height: 200px;
+        }
+        .plate-card:hover { border-color: var(--border-strong); transform: translateY(-2px); }
+        .plate-card.selected { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-light); }
+        .plate-card.approved { border-color: var(--success); }
+        .plate-card.rejected { border-color: var(--danger); opacity: 0.7; }
+        .plate-card.ai-mismatch {
+            border-color: var(--warning);
+            box-shadow: 0 0 0 3px var(--warning-light);
+            animation: pulse-warning 2s infinite;
+        }
+        @keyframes pulse-warning {
+            0%, 100% { box-shadow: 0 0 0 3px var(--warning-light); }
+            50% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0.3); }
+        }
+        
+        /* AI Badge */
+        .ai-badge {
+            position: absolute;
+            top: var(--space-3);
+            right: var(--space-3);
+            background: linear-gradient(135deg, #06b6d4, #6366f1);
+            color: white;
+            padding: var(--space-2) var(--space-3);
+            border-radius: var(--radius-lg);
+            font-size: 0.75rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: var(--space-2);
+            z-index: 5;
+        }
+        .ai-badge.mismatch {
+            background: linear-gradient(135deg, #f59e0b, #ef4444);
+            animation: blink-warning 1.5s infinite;
+        }
+        @keyframes blink-warning {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        .ai-conf-bar {
+            width: 40px;
+            height: 4px;
+            background: rgba(255,255,255,0.3);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+        .ai-conf-fill {
+            height: 100%;
+            background: white;
+            border-radius: 2px;
+        }
+
+        .plate-checkbox {
+            position: absolute; top: var(--space-3); left: var(--space-3);
+            width: 24px; height: 24px; z-index: 10;
+            appearance: none; background: var(--bg-elevated); border: 2px solid var(--border-strong);
+            border-radius: var(--radius-md); cursor: pointer;
+        }
+        .plate-checkbox:checked { background: var(--accent); border-color: var(--accent); }
+        .plate-checkbox:checked::after { content: "✓"; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: white; font-size: 14px; font-weight: 700; }
+
+        .plate-image-container {
+            height: 140px; background: var(--bg-base); 
+            position: relative; overflow: hidden;
+            cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .plate-image-container.crop-view {
+            background: var(--bg-elevated);
+        }
+        .plate-image-container.crop-view .plate-image {
+            object-fit: cover;
+            width: 100%;
+            height: 100%;
+        }
+        .plate-image-container.no-image {
+            background: var(--bg-hover);
+        }
+        .plate-image-container.no-image::after {
+            content: "🖼️"; font-size: 2rem; color: var(--text-tertiary);
+        }
+        .plate-image {
+            max-width: 100%; max-height: 100%;
+            object-fit: contain;
+            display: block;
+        }
+        .plate-bbox-overlay {
+            position: absolute; border: 2px solid; pointer-events: none;
+            box-sizing: border-box;
+        }
+        .plate-bbox-overlay.old { border-color: var(--plate-old); }
+        .plate-bbox-overlay.new { border-color: var(--plate-new); }
+        .issue-badge {
+            position: absolute; top: 4px; right: 4px;
+            background: var(--warning); color: #000;
+            padding: 2px 6px; border-radius: 4px;
+            font-size: 0.7rem; font-weight: 700;
+        }
+
+        .plate-info { padding: var(--space-4); }
+        .plate-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-3); }
+        .plate-class {
+            display: flex; align-items: center; gap: var(--space-2); font-weight: 700; font-size: 0.9375rem;
+        }
+        .plate-class.old { color: var(--plate-old); }
+        .plate-class.new { color: var(--plate-new); }
+        .plate-class-indicator { width: 10px; height: 10px; border-radius: 50%; }
+        .plate-class-indicator.old { background: var(--plate-old); }
+        .plate-class-indicator.new { background: var(--plate-new); }
+
+        .plate-confidence {
+            display: flex; align-items: center; gap: var(--space-1);
+            padding: var(--space-1) var(--space-3); border-radius: var(--radius-full);
+            font-size: 0.75rem; font-weight: 700;
+        }
+        .plate-confidence.high { background: var(--success-light); color: var(--success); }
+        .plate-confidence.medium { background: var(--warning-light); color: var(--warning); }
+        .plate-confidence.low { background: var(--danger-light); color: var(--danger); }
+
+        .plate-meta { font-size: 0.8125rem; color: var(--text-tertiary); margin-bottom: var(--space-3); }
+        .plate-filename { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        .plate-actions { display: flex; gap: var(--space-2); }
+        .plate-action-btn {
+            flex: 1; padding: var(--space-2); border: 1px solid var(--border-default);
+            background: var(--bg-hover); color: var(--text-secondary); cursor: pointer;
+            border-radius: var(--radius-md); font-size: 0.8125rem; font-weight: 600;
+            transition: all 150ms; display: flex; align-items: center; justify-content: center; gap: var(--space-1);
+        }
+        .plate-action-btn:hover { background: var(--bg-active); color: var(--text-primary); }
+        .plate-action-btn.approve { border-color: var(--success); color: var(--success); }
+        .plate-action-btn.approve:hover { background: var(--success); color: white; }
+        .plate-action-btn.reject { border-color: var(--danger); color: var(--danger); }
+        .plate-action-btn.reject:hover { background: var(--danger); color: white; }
+        .plate-action-btn.swap { border-color: var(--accent); color: var(--accent); }
+        .plate-action-btn.swap:hover { background: var(--accent); color: white; }
+
+        /* Status Badge */
+        .status-badge {
+            position: absolute; top: var(--space-3); right: var(--space-3);
+            padding: var(--space-1) var(--space-3); border-radius: var(--radius-full);
+            font-size: 0.6875rem; font-weight: 700; text-transform: uppercase;
+        }
+        .status-badge.pending { background: var(--warning-light); color: var(--warning); }
+        .status-badge.approved { background: var(--success-light); color: var(--success); }
+        .status-badge.rejected { background: var(--danger-light); color: var(--danger); }
+
+        /* Empty State */
+        .empty-state {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            height: 100%; color: var(--text-tertiary); text-align: center; padding: var(--space-12);
+        }
+        .empty-state-icon { font-size: 5rem; margin-bottom: var(--space-6); opacity: 0.5; }
+        .empty-state h3 { color: var(--text-primary); font-size: 1.5rem; margin-bottom: var(--space-3); }
+
+        /* Loading Overlay */
+        .loading-overlay {
+            display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(15, 17, 21, 0.9); z-index: 300; flex-direction: column;
+            justify-content: center; align-items: center; gap: var(--space-6);
+        }
+        .loading-overlay.active { display: flex; }
+        .spinner { width: 56px; height: 56px; border: 3px solid var(--border-default); border-top-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Preview Modal */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.8); backdrop-filter: blur(4px); z-index: 200; }
+        .modal-overlay.active { display: block; }
+        .modal { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: var(--bg-elevated); border: 1px solid var(--border-default); border-radius: var(--radius-xl); max-width: 900px; width: 90%; max-height: 85vh; overflow: hidden; z-index: 210; }
+        .modal.active { display: block; }
+        .modal-header { padding: var(--space-5); border-bottom: 1px solid var(--border-default); display: flex; justify-content: space-between; align-items: center; }
+        .modal-title { font-size: 1.125rem; font-weight: 700; }
+        .modal-close { width: 36px; height: 36px; border-radius: var(--radius-md); border: none; background: var(--bg-hover); color: var(--text-secondary); cursor: pointer; font-size: 1.25rem; }
+        .modal-close:hover { background: var(--danger-light); color: var(--danger); }
+        .modal-content { padding: var(--space-5); overflow-y: auto; max-height: 60vh; }
+        .modal-image { width: 100%; border-radius: var(--radius-lg); margin-bottom: var(--space-4); }
+
+        /* Progress Bar */
+        .progress-container { padding: var(--space-4) var(--space-6); background: var(--bg-surface); border-bottom: 1px solid var(--border-default); }
+        .progress-header { display: flex; justify-content: space-between; margin-bottom: var(--space-2); font-size: 0.8125rem; }
+        .progress-bar { height: 6px; background: var(--bg-hover); border-radius: var(--radius-full); overflow: hidden; }
+        .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-hover)); transition: width 300ms ease; }
+
+        /* Select All Bar */
+        .select-bar { padding: var(--space-3) var(--space-6); background: var(--bg-card); border-bottom: 1px solid var(--border-default); display: flex; align-items: center; gap: var(--space-4); }
+        .select-all-checkbox { appearance: none; width: 20px; height: 20px; border: 2px solid var(--border-strong); border-radius: var(--radius-sm); cursor: pointer; position: relative; }
+        .select-all-checkbox:checked { background: var(--accent); border-color: var(--accent); }
+        .select-all-checkbox:checked::after { content: "✓"; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: white; font-size: 12px; font-weight: 700; }
+        .select-all-label { font-size: 0.875rem; font-weight: 600; }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <header class="header">
+            <div class="logo">
+                <div class="logo-icon">🔧</div>
+                <div>
+                    <h1>Label Fixer</h1>
+                    <p>Batch Plate Review & Correction</p>
+                </div>
+            </div>
+            <nav class="nav-links">
+                <a href="/" class="nav-link">Visualizer</a>
+                <a href="/inference.html" class="nav-link">Inference</a>
+                <a href="/video-extractor.html" class="nav-link">Extractor</a>
+                <a href="/auto-labeler.html" class="nav-link">Auto Labeler</a>
+                <a href="/model-benchmark.html" class="nav-link">Benchmark</a>
+                <a href="/label-fixer.html" class="nav-link active">Label Fixer</a>
+                <a href="/auto-fix.html" class="nav-link">Auto-Fix</a>
+            </nav>
+        </header>
+
+        <div class="main">
+            <aside class="sidebar">
+                <div class="sidebar-section">
+                    <div class="section-title">AI Assistant</div>
+                    
+                    <div class="model-status" id="modelStatus">
+                        <span class="model-status-icon">📦</span>
+                        <div class="model-status-text">
+                            <div class="model-status-title">No Model Loaded</div>
+                            <div class="model-status-desc">Upload YOLOv8-cls model for AI assistance</div>
+                        </div>
+                    </div>
+
+                    <div class="upload-zone" id="modelUploadZone">
+                        <div class="upload-icon">🔥</div>
+                        <div class="upload-text">Drop model here</div>
+                        <div class="upload-hint">best.pt file</div>
+                        <input type="file" class="file-input" id="modelInput" accept=".pt">
+                    </div>
+
+                    <div class="setting-group" id="aiSettings" style="display: none; margin-top: var(--space-4);">
+                        <label class="setting-label">AI Confidence Threshold</label>
+                        <div class="slider-container">
+                            <input type="range" class="slider" id="confThreshold" min="50" max="99" value="80">
+                            <span class="slider-value" id="confValue">80%</span>
+                        </div>
+                    </div>
+
+                    <button class="btn btn-primary btn-block" id="runAiScanBtn" disabled style="margin-top: var(--space-4);">
+                        <span>🤖</span> Run AI Scan
+                    </button>
+                </div>
+
+                <div class="sidebar-section">
+                    <div class="section-title">Statistics</div>
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="stat-value plate-old" id="countOld">0</div>
+                            <div class="stat-label">plate_old</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value plate-new" id="countNew">0</div>
+                            <div class="stat-label">plate_new</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value warning" id="countPending">0</div>
+                            <div class="stat-label">Pending</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value success" id="countApproved">0</div>
+                            <div class="stat-label">Approved</div>
+                        </div>
+                    </div>
+                    
+                    <div id="aiStats" style="display: none; margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--border-subtle);">
+                        <div class="section-title">AI Scan Results</div>
+                        <div class="stats-grid">
+                            <div class="stat-card">
+                                <div class="stat-value success" id="aiMatches">0</div>
+                                <div class="stat-label">AI Matches</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-value warning" id="aiMismatches">0</div>
+                                <div class="stat-label">Mismatches</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="sidebar-section">
+                    <div class="section-title">Filter & Sort</div>
+                    <div class="filter-group">
+                        <label class="filter-label">Show Plates</label>
+                        <select class="filter-select" id="filterClass">
+                            <option value="all">All Classes</option>
+                            <option value="old">plate_old only</option>
+                            <option value="new">plate_new only</option>
+                            <option value="conflict">Conflicting labels</option>
+                        </select>
+                    </div>
+                    
+                    <div class="filter-group" id="aiFilterGroup" style="display: none;">
+                        <label class="filter-label">AI Results</label>
+                        <select class="filter-select" id="filterAi">
+                            <option value="all">All Results</option>
+                            <option value="mismatch">Mismatches Only</option>
+                            <option value="match">Matches Only</option>
+                            <option value="highconf">High Confidence (>90%)</option>
+                        </select>
+                    </div>
+                    
+                    <div class="filter-group">
+                        <label class="filter-label">Sort By</label>
+                        <select class="filter-select" id="sortBy">
+                            <option value="name">Filename</option>
+                            <option value="class">Class ID</option>
+                            <option value="ai-conf-desc" id="sortAiConf" style="display: none;">AI Confidence (High → Low)</option>
+                            <option value="ai-mismatch" id="sortAiMismatch" style="display: none;">Mismatches First</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="sidebar-section">
+                    <div class="section-title">Batch Actions</div>
+                    <div class="batch-actions">
+                        <button class="batch-btn" id="batchApprove" disabled>
+                            <span class="batch-btn-icon">✓</span>
+                            <div class="batch-btn-content">
+                                <div class="batch-btn-title">Approve Selected</div>
+                                <div class="batch-btn-desc">Keep current labels</div>
+                            </div>
+                        </button>
+                        <button class="batch-btn" id="batchSwap" disabled>
+                            <span class="batch-btn-icon">🔄</span>
+                            <div class="batch-btn-content">
+                                <div class="batch-btn-title">Swap Selected</div>
+                                <div class="batch-btn-desc">Toggle plate_old ↔ plate_new</div>
+                            </div>
+                        </button>
+                        <button class="batch-btn" id="batchSwapAllOld">
+                            <span class="batch-btn-icon">⏩</span>
+                            <div class="batch-btn-content">
+                                <div class="batch-btn-title">All Old → New</div>
+                                <div class="batch-btn-desc">Convert all plate_old to plate_new</div>
+                            </div>
+                        </button>
+                        <button class="batch-btn" id="batchSwapAllNew">
+                            <span class="batch-btn-icon">⏪</span>
+                            <div class="batch-btn-content">
+                                <div class="batch-btn-title">All New → Old</div>
+                                <div class="batch-btn-desc">Convert all plate_new to plate_old</div>
+                            </div>
+                        </button>
+                        <button class="batch-btn" id="batchDeleteImages" disabled style="border-color: var(--danger);">
+                            <span class="batch-btn-icon">🗑️</span>
+                            <div class="batch-btn-content">
+                                <div class="batch-btn-title" style="color: var(--danger);">Delete Selected Images</div>
+                                <div class="batch-btn-desc">Remove images from dataset</div>
+                            </div>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="sidebar-section">
+                    <button class="btn btn-primary" style="width: 100%;" id="saveBtn" disabled>
+                        <span>💾</span> Save All Changes
+                    </button>
+                </div>
+
+                <div class="sidebar-section">
+                    <div class="section-title">Maintenance</div>
+                    <button class="batch-btn" id="regenerateManifest" style="border-color: var(--warning);">
+                        <span class="batch-btn-icon">🔄</span>
+                        <div class="batch-btn-content">
+                            <div class="batch-btn-title" style="color: var(--warning);">Regenerate Manifest</div>
+                            <div class="batch-btn-desc">Rescan dataset from disk</div>
+                        </div>
+                    </button>
+                </div>
+            </aside>
+
+            <main class="content">
+                <div class="progress-container" id="progressContainer" style="display: none;">
+                    <div class="progress-header">
+                        <span>Loading plates...</span>
+                        <span id="progressText">0 / 0</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <div class="content-header">
+                    <div class="selection-info">
+                        <span class="selection-count">Showing <strong id="showingCount">0</strong> plates</span>
+                        <span class="selection-count" id="selectedCount" style="display: none;">| <strong id="selectedNum">0</strong> selected</span>
+                    </div>
+                    <div style="display: flex; gap: var(--space-3);">
+                        <button class="btn" id="viewToggleBtn" onclick="toggleViewMode()" title="Toggle between crop and full image view">
+                            🔍 Show Full Image
+                        </button>
+                        <button class="btn" onclick="hardRefresh()" title="Reload data from server">
+            🔄 Refresh Data
+                        </button>
+                    </div>
+                </div>
+
+                <div class="select-bar">
+                    <input type="checkbox" class="select-all-checkbox" id="selectAll">
+                    <label class="select-all-label" for="selectAll">Select all on page</label>
+                    <button class="btn" id="selectPageBtn" style="margin-left: auto;">
+                        ☑️ Select All on Page
+                    </button>
+                </div>
+
+                <div class="plate-grid" id="plateGrid">
+                    <div class="empty-state">
+                        <div class="empty-state-icon">🔧</div>
+                        <h3>Loading plates...</h3>
+                        <p>Please wait while we load the dataset</p>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Preview Modal -->
+    <div class="modal-overlay" id="modalOverlay"></div>
+    <div class="modal" id="previewModal">
+        <div class="modal-header">
+            <div class="modal-title">Plate Preview</div>
+            <button class="modal-close" id="modalClose">×</button>
+        </div>
+        <div class="modal-content" id="modalContent"></div>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div class="modal-overlay" id="deleteModalOverlay"></div>
+    <div class="modal" id="deleteModal" style="max-width: 500px;">
+        <div class="modal-header">
+            <div class="modal-title" style="color: var(--danger);">⚠️ Confirm Deletion</div>
+            <button class="modal-close" id="deleteModalClose">×</button>
+        </div>
+        <div class="modal-content">
+            <p style="margin-bottom: var(--space-4); color: var(--text-secondary);">
+                You are about to delete <strong id="deleteCount" style="color: var(--danger);">0</strong> image(s) and their associated label files.
+            </p>
+            <p style="margin-bottom: var(--space-4); color: var(--text-tertiary); font-size: 0.875rem;">
+                This action <strong>cannot be undone</strong>. The following files will be permanently removed:
+            </p>
+            <div id="deleteFileList" style="max-height: 200px; overflow-y: auto; background: var(--bg-base); padding: var(--space-3); border-radius: var(--radius-md); margin-bottom: var(--space-4); font-family: monospace; font-size: 0.75rem; color: var(--text-secondary);"></div>
+            <div style="display: flex; gap: var(--space-3); justify-content: flex-end;">
+                <button class="btn" id="deleteModalCancel" style="background: var(--bg-hover);">Cancel</button>
+                <button class="btn" id="deleteModalConfirm" style="background: var(--danger); color: white;">Delete Permanently</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="spinner"></div>
+        <div class="loading-text">Processing...</div>
+    </div>
+
+    <script>
+        // Configuration
+        let PLATE_OLD_ID = null;
+        let PLATE_NEW_ID = null;
+        let PLATE_OLD_NAME = 'plate_old';
+        let PLATE_NEW_NAME = 'plate_new';
+
+        // State
+        const state = {
+            manifest: {},
+            images: [],
+            plates: [],          // Flattened list of all plates with metadata
+            filteredPlates: [],
+            selectedPlates: new Set(),
+            approvedPlates: new Set(),
+            rejectedPlates: new Set(),
+            changes: new Map(),  // plateKey -> {from, to}
+            sortBy: 'name',
+            hasChanges: false,
+            currentPage: 1,
+            pageSize: 48,        // Show 48 plates per page (6x8 grid)
+            viewMode: 'crop'     // 'crop' or 'full' - default to crop view for better validation
+        };
+
+        // DOM Elements
+        const els = {
+            plateGrid: document.getElementById('plateGrid'),
+            countOld: document.getElementById('countOld'),
+            countNew: document.getElementById('countNew'),
+            countPending: document.getElementById('countPending'),
+            countApproved: document.getElementById('countApproved'),
+            showingCount: document.getElementById('showingCount'),
+            selectedCount: document.getElementById('selectedCount'),
+            selectedNum: document.getElementById('selectedNum'),
+            selectAll: document.getElementById('selectAll'),
+            batchApprove: document.getElementById('batchApprove'),
+            batchSwap: document.getElementById('batchSwap'),
+            batchDeleteImages: document.getElementById('batchDeleteImages'),
+            saveBtn: document.getElementById('saveBtn'),
+            filterClass: document.getElementById('filterClass'),
+            // filterConf: document.getElementById('filterConf'),  // REMOVED - no confidence filter
+            modal: document.getElementById('previewModal'),
+            modalOverlay: document.getElementById('modalOverlay'),
+            modalContent: document.getElementById('modalContent'),
+            modalClose: document.getElementById('modalClose'),
+            deleteModal: document.getElementById('deleteModal'),
+            deleteModalOverlay: document.getElementById('deleteModalOverlay'),
+            deleteModalClose: document.getElementById('deleteModalClose'),
+            deleteModalCancel: document.getElementById('deleteModalCancel'),
+            deleteModalConfirm: document.getElementById('deleteModalConfirm'),
+            deleteCount: document.getElementById('deleteCount'),
+            deleteFileList: document.getElementById('deleteFileList')
+        };
+
+        // Initialize
+        async function init() {
+            showLoading();
+            try {
+                await loadManifest();
+        
+        // Load plate class IDs from config
+        const config = state.manifest.config || {};
+        const names = config.names || [];
+        const classMap = {};
+        names.forEach((name, idx) => {
+            classMap[name.toLowerCase()] = idx;
+        });
+        
+        PLATE_OLD_ID = classMap['plate_old'];
+        PLATE_NEW_ID = classMap['plate_new'];
+        
+        if (PLATE_OLD_ID === undefined || PLATE_NEW_ID === undefined) {
+            throw new Error('Could not find plate_old or plate_new in dataset config');
+        }
+        
+        PLATE_OLD_NAME = names[PLATE_OLD_ID];
+        PLATE_NEW_NAME = names[PLATE_NEW_ID];
+        
+        console.log(`Loaded plate classes: ${PLATE_OLD_NAME}=${PLATE_OLD_ID}, ${PLATE_NEW_NAME}=${PLATE_NEW_ID}`);
+        
+                extractPlates();
+                updateStats();
+                applyFilters();
+            } catch (e) {
+                console.error('Init error:', e);
+                els.plateGrid.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">⚠️</div>
+                        <h3>Error loading dataset</h3>
+                        <p>${e.message}</p>
+                    </div>
+                `;
+            } finally {
+                hideLoading();
+            }
+        }
+
+        async function loadManifest() {
+            // Add cache-busting timestamp to prevent browser caching
+            const resp = await fetch(`/api/manifest?t=${Date.now()}`);
+            if (!resp.ok) throw new Error('Failed to load manifest');
+            const data = await resp.json();
+            state.images = data.images || [];
+            state.manifest = data;
+        }
+
+        function extractPlates() {
+            state.plates = [];
+            
+            state.images.forEach(img => {
+                img.annotations.forEach((ann, idx) => {
+                    if (ann.classId === PLATE_OLD_ID || ann.classId === PLATE_NEW_ID) {
+                        // Generate a confidence score (placeholder - in real implementation
+                        // this would come from model inference or annotation metadata)
+                        const confidence = null;  // No fake confidence
+                        
+                        // Build crop URL for the plate
+                        const cropUrl = `/api/crop/${img.split}/${img.filename}?x=${ann.x}&y=${ann.y}&w=${ann.width}&h=${ann.height}`;
+                        
+                        state.plates.push({
+                            key: `${img.id}|${ann.id}`,
+                            imageId: img.id,
+                            imageName: img.filename,
+                            imagePath: img.imagePath,
+                            cropUrl: cropUrl,
+                            split: img.split,
+                            annId: ann.id,
+                            classId: ann.classId,
+                            className: ann.classId === PLATE_OLD_ID ? PLATE_OLD_NAME : PLATE_NEW_NAME,
+                            confidence: confidence,
+                            bbox: { x: ann.x, y: ann.y, w: ann.width, h: ann.height },
+                            issues: img.issues?.filter(i => i.annotation.id === ann.id) || []
+                        });
+                    }
+                });
+            });
+            
+            console.log(`Extracted ${state.plates.length} plates`);
+            // Debug: show first plate with class 4 or 5
+            const debugPlate = state.plates.find(p => p.classId === PLATE_OLD_ID || p.classId === PLATE_NEW_ID);
+            if (debugPlate) {
+                console.log('Sample plate:', debugPlate.imageName, 'classId:', debugPlate.classId, 'className:', debugPlate.className);
+            }
+        }
+
+        
+
+        function updateStats() {
+            let oldCount = 0, newCount = 0, approvedCount = 0;
+            
+            state.plates.forEach(p => {
+                const currentClass = getCurrentClass(p);
+                if (currentClass === PLATE_OLD_ID) oldCount++;
+                if (currentClass === PLATE_NEW_ID) newCount++;
+                if (state.approvedPlates.has(p.key)) approvedCount++;
+            });
+            
+            els.countOld.textContent = oldCount;
+            els.countNew.textContent = newCount;
+            els.countPending.textContent = state.plates.length - approvedCount;
+            els.countApproved.textContent = approvedCount;
+        }
+
+        function getCurrentClass(plate) {
+            const change = state.changes.get(plate.key);
+            return change ? change.to : plate.classId;
+        }
+
+        function getConfidenceLevel(conf) {
+            if (conf >= 0.8) return 'high';
+            if (conf >= 0.5) return 'medium';
+            return 'low';
+        }
+
+        function toggleViewMode() {
+            state.viewMode = state.viewMode === 'crop' ? 'full' : 'crop';
+            const btn = document.getElementById('viewToggleBtn');
+            btn.textContent = state.viewMode === 'crop' ? '🔍 Show Full Image' : '🖼️ Show Plate Crops';
+            renderPlates();
+        }
+
+        async function hardRefresh() {
+            console.log('Hard refresh - clearing state and reloading...');
+            state.images = [];
+            state.plates = [];
+            state.changes.clear();
+            state.approvedPlates.clear();
+            state.rejectedPlates.clear();
+            state.selectedPlates.clear();
+            state.hasChanges = false;
+            els.saveBtn.disabled = true;
+            updateSelectionUI();
+            await loadManifest();
+        
+        // Load plate class IDs from config
+        const config = state.manifest.config || {};
+        const names = config.names || [];
+        const classMap = {};
+        names.forEach((name, idx) => {
+            classMap[name.toLowerCase()] = idx;
+        });
+        
+        PLATE_OLD_ID = classMap['plate_old'];
+        PLATE_NEW_ID = classMap['plate_new'];
+        
+        if (PLATE_OLD_ID === undefined || PLATE_NEW_ID === undefined) {
+            throw new Error('Could not find plate_old or plate_new in dataset config');
+        }
+        
+        PLATE_OLD_NAME = names[PLATE_OLD_ID];
+        PLATE_NEW_NAME = names[PLATE_NEW_ID];
+        
+        console.log(`Loaded plate classes: ${PLATE_OLD_NAME}=${PLATE_OLD_ID}, ${PLATE_NEW_NAME}=${PLATE_NEW_ID}`);
+        
+            extractPlates();
+            applyFilters();
+            updateStats();
+            console.log(`Reloaded ${state.plates.length} plates`);
+            // Show stats
+            let oldCount = 0, newCount = 0;
+            state.plates.forEach(p => {
+                if (p.classId === PLATE_OLD_ID) oldCount++;
+                if (p.classId === PLATE_NEW_ID) newCount++;
+            });
+            console.log(`  plate_old: ${oldCount}, plate_new: ${newCount}`);
+        }
+
+        function applyFilters() {
+            state.currentPage = 1; // Reset to first page on filter change
+            let filtered = [...state.plates];
+            
+            // Filter by class
+            const classFilter = els.filterClass.value;
+            if (classFilter !== 'all') {
+                filtered = filtered.filter(p => {
+                    const currentClass = getCurrentClass(p);
+                    if (classFilter === 'old') return currentClass === PLATE_OLD_ID;
+                    if (classFilter === 'new') return currentClass === PLATE_NEW_ID;
+                    return true;
+                });
+            }
+            
+            // Filter by AI results (if available)
+            const aiFilter = document.getElementById('filterAi')?.value;
+            if (aiFilter && aiFilter !== 'all') {
+                filtered = filtered.filter(p => {
+                    if (!p.aiPrediction) return false; // Only show plates with AI predictions
+                    
+                    if (aiFilter === 'mismatch') return p.aiPrediction.mismatch;
+                    if (aiFilter === 'match') return !p.aiPrediction.mismatch;
+                    if (aiFilter === 'highconf') return p.aiPrediction.confidence > 0.9;
+                    return true;
+                });
+            }
+            
+            // Sort
+            const sortBy = document.getElementById('sortBy')?.value || state.sortBy;
+            filtered.sort((a, b) => {
+                switch (sortBy) {
+                    case 'ai-mismatch':
+                        // Sort by mismatch first, then by confidence descending
+                        const aMismatch = a.aiPrediction?.mismatch ? 1 : 0;
+                        const bMismatch = b.aiPrediction?.mismatch ? 1 : 0;
+                        if (bMismatch !== aMismatch) return bMismatch - aMismatch;
+                        return (b.aiPrediction?.confidence || 0) - (a.aiPrediction?.confidence || 0);
+                    case 'ai-conf-desc':
+                        return (b.aiPrediction?.confidence || 0) - (a.aiPrediction?.confidence || 0);
+                    case 'name':
+                        return a.imageName.localeCompare(b.imageName);
+                    case 'class':
+                        return getCurrentClass(a) - getCurrentClass(b);
+                    default:
+                        return 0;
+                }
+            });
+            
+            state.filteredPlates = filtered;
+            renderPlates();
+            updateStats();
+        }
+
+        function renderPlates() {
+            // Debug: log first plate's class
+            if (state.filteredPlates.length > 0) {
+                const first = state.filteredPlates[0];
+                console.log('renderPlates - first plate:', first.key, 'classId:', first.classId, 'currentClass:', getCurrentClass(first));
+            }
+            
+            if (state.filteredPlates.length === 0) {
+                els.plateGrid.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">🔍</div>
+                        <h3>No plates found</h3>
+                        <p>Try adjusting your filters</p>
+                    </div>
+                `;
+                els.showingCount.textContent = 0;
+                return;
+            }
+            
+            // Pagination
+            const startIdx = (state.currentPage - 1) * state.pageSize;
+            const endIdx = Math.min(startIdx + state.pageSize, state.filteredPlates.length);
+            const platesToShow = state.filteredPlates.slice(startIdx, endIdx);
+            
+            els.showingCount.textContent = `${state.filteredPlates.length} (page ${state.currentPage} of ${Math.ceil(state.filteredPlates.length / state.pageSize)})`;
+            
+            const isCropView = state.viewMode === 'crop';
+            
+            els.plateGrid.innerHTML = platesToShow.map(p => {
+                const currentClass = getCurrentClass(p);
+                const isOld = currentClass === PLATE_OLD_ID;
+                const isSelected = state.selectedPlates.has(p.key);
+                const isApproved = state.approvedPlates.has(p.key);
+                const isRejected = state.rejectedPlates.has(p.key);
+                const hasChange = state.changes.has(p.key);
+                const confLevel = getConfidenceLevel(p.confidence);
+                
+                // AI prediction data
+                const hasAiPrediction = p.aiPrediction !== undefined;
+                const aiMismatch = hasAiPrediction && p.aiPrediction.mismatch;
+                const aiClass = hasAiPrediction ? p.aiPrediction.class : null;
+                const aiConf = hasAiPrediction ? p.aiPrediction.confidence : null;
+                
+                // Use crop URL in crop view, full image in full view
+                const imgSrc = isCropView ? p.cropUrl : p.imagePath;
+                const imgOnload = isCropView ? '' : `onload="positionBbox(this, '${p.key}')"`;
+                const bboxOverlay = isCropView ? '' : `<div class="plate-bbox-overlay ${isOld ? 'old' : 'new'}" id="bbox-${p.key}" style="display: none;"></div>`;
+                
+                return `
+                    <div class="plate-card ${isSelected ? 'selected' : ''} ${isApproved ? 'approved' : ''} ${isRejected ? 'rejected' : ''} ${aiMismatch ? 'ai-mismatch' : ''}" data-key="${p.key}">
+                        <input type="checkbox" class="plate-checkbox" ${isSelected ? 'checked' : ''} onchange="toggleSelect('${p.key}')">
+                        
+                        ${hasAiPrediction ? `
+                            <div class="ai-badge ${aiMismatch ? 'mismatch' : ''}">
+                                <span>🤖 ${aiClass === 'old' ? 'OLD' : 'NEW'}</span>
+                                <div class="ai-conf-bar">
+                                    <div class="ai-conf-fill" style="width: ${(aiConf * 100).toFixed(0)}%"></div>
+                                </div>
+                            </div>
+                        ` : ''}
+                        
+                        ${!hasAiPrediction && isApproved ? '<span class="status-badge approved">Approved</span>' : ''}
+                        ${!hasAiPrediction && isRejected ? '<span class="status-badge rejected">Swapped</span>' : ''}
+                        ${!hasAiPrediction && !isApproved && !isRejected ? '<span class="status-badge pending">Pending</span>' : ''}
+                        
+                        <div class="plate-image-container ${isCropView ? 'crop-view' : ''}" onclick="previewPlate('${p.key}')" data-key="${p.key}">
+                            <img class="plate-image" src="${imgSrc}" loading="lazy" 
+                                 ${imgOnload}
+                                 onerror="this.style.display='none'; this.parentElement.classList.add('no-image');">
+                            ${bboxOverlay}
+                            ${p.issues.length > 0 ? '<span class="issue-badge">!</span>' : ''}
+                        </div>
+                        
+                        <div class="plate-info">
+                            <div class="plate-header">
+                                <div class="plate-class ${isOld ? 'old' : 'new'}">
+                                    <span class="plate-class-indicator ${isOld ? 'old' : 'new'}"></span>
+                                    ${isOld ? PLATE_OLD_NAME : PLATE_NEW_NAME}
+                                </div>
+                                ${p.confidence !== null ? `<div class="plate-confidence ${confLevel}">${(p.confidence * 100).toFixed(0)}%</div>` : ''}
+                            </div>
+                            <div class="plate-meta">
+                                <div class="plate-filename">${p.imageName}</div>
+                            </div>
+                            <div class="plate-actions">
+                                <button class="plate-action-btn approve" onclick="approvePlate('${p.key}', event)">
+                                    ✓ Keep
+                                </button>
+                                <button class="plate-action-btn swap" onclick="swapPlate('${p.key}', event)">
+                                    🔄 Swap
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            
+            // Add pagination controls
+            const totalPages = Math.ceil(state.filteredPlates.length / state.pageSize);
+            if (totalPages > 1) {
+                els.plateGrid.innerHTML += `
+                    <div style="grid-column: 1 / -1; display: flex; justify-content: center; align-items: center; gap: var(--space-4); padding: var(--space-6);">
+                        <button class="btn" onclick="changePage(${state.currentPage - 1})" ${state.currentPage === 1 ? 'disabled' : ''}>
+                            ← Previous
+                        </button>
+                        <span style="color: var(--text-secondary);">
+                            Page ${state.currentPage} of ${totalPages}
+                        </span>
+                        <button class="btn" onclick="changePage(${state.currentPage + 1})" ${state.currentPage === totalPages ? 'disabled' : ''}>
+                            Next →
+                        </button>
+                    </div>
+                `;
+            }
+            
+            updateSelectionUI();
+            
+            // Observe all images for lazy loading
+            setTimeout(() => {
+                document.querySelectorAll('.plate-image').forEach(img => {
+                    bboxObserver.observe(img);
+                });
+            }, 100);
+            
+            // Refresh all bboxes after images load
+            refreshAllBboxes();
+            // And again after a longer delay for slow images
+            setTimeout(refreshAllBboxes, 500);
+            setTimeout(refreshAllBboxes, 1000);
+        }
+
+        window.changePage = function(page) {
+            const totalPages = Math.ceil(state.filteredPlates.length / state.pageSize);
+            if (page >= 1 && page <= totalPages) {
+                state.currentPage = page;
+                renderPlates();
+                els.plateGrid.scrollTop = 0;
+                // Refresh bboxes after page change
+                setTimeout(refreshAllBboxes, 200);
+                setTimeout(refreshAllBboxes, 600);
+            }
+        }
+
+        function positionBbox(imgElement, key) {
+            if (!imgElement || !key) return;
+            
+            const plate = state.plates.find(p => p.key === key);
+            if (!plate) return;
+            
+            const bbox = document.getElementById(`bbox-${key}`);
+            if (!bbox) return;
+            
+            // Wait for image to be fully loaded
+            if (!imgElement.complete || imgElement.naturalWidth === 0) {
+                setTimeout(() => positionBbox(imgElement, key), 100);
+                return;
+            }
+            
+            // Get container and image dimensions
+            const container = imgElement.parentElement;
+            const containerW = container.clientWidth;
+            const containerH = container.clientHeight;
+            
+            // Image natural dimensions
+            const imgW = imgElement.naturalWidth;
+            const imgH = imgElement.naturalHeight;
+            
+            // Calculate how image is scaled to fit container (object-fit: contain)
+            const scale = Math.min(containerW / imgW, containerH / imgH);
+            const scaledW = imgW * scale;
+            const scaledH = imgH * scale;
+            
+            // Calculate offsets (image is centered)
+            const offsetX = (containerW - scaledW) / 2;
+            const offsetY = (containerH - scaledH) / 2;
+            
+            // Calculate bbox position in pixels
+            const bx = (plate.bbox.x - plate.bbox.w / 2) * scaledW + offsetX;
+            const by = (plate.bbox.y - plate.bbox.h / 2) * scaledH + offsetY;
+            const bw = plate.bbox.w * scaledW;
+            const bh = plate.bbox.h * scaledH;
+            
+            // Apply to overlay
+            bbox.style.left = `${Math.max(0, bx)}px`;
+            bbox.style.top = `${Math.max(0, by)}px`;
+            bbox.style.width = `${Math.max(2, bw)}px`;
+            bbox.style.height = `${Math.max(2, bh)}px`;
+            bbox.style.display = 'block';
+        }
+
+        // Batch process all visible bboxes
+        window.refreshAllBboxes = function() {
+            setTimeout(() => {
+                document.querySelectorAll('.plate-image').forEach(img => {
+                    const key = img.parentElement.dataset.key;
+                    if (key) positionBbox(img, key);
+                });
+            }, 100);
+        }
+
+        function toggleSelect(key) {
+            if (state.selectedPlates.has(key)) {
+                state.selectedPlates.delete(key);
+            } else {
+                state.selectedPlates.add(key);
+            }
+            updateSelectionUI();
+            
+            // Update card visual
+            const card = document.querySelector(`[data-key="${key}"]`);
+            if (card) card.classList.toggle('selected', state.selectedPlates.has(key));
+        }
+
+        function updateSelectionUI() {
+            const count = state.selectedPlates.size;
+            els.selectedCount.style.display = count > 0 ? 'inline' : 'none';
+            els.selectedNum.textContent = count;
+            els.batchApprove.disabled = count === 0;
+            els.batchSwap.disabled = count === 0;
+            els.batchDeleteImages.disabled = count === 0;
+            
+            // Update select all checkbox
+            const allSelected = state.filteredPlates.length > 0 && 
+                state.filteredPlates.every(p => state.selectedPlates.has(p.key));
+            els.selectAll.checked = allSelected;
+        }
+
+        // Delete confirmation modal functions
+        function showDeleteConfirmation() {
+            const selectedKeys = Array.from(state.selectedPlates);
+            if (selectedKeys.length === 0) return;
+            
+            // Get unique images from selected plates
+            const imageIds = new Set();
+            const imageFiles = [];
+            
+            selectedKeys.forEach(key => {
+                const plate = state.plates.find(p => p.key === key);
+                if (plate && !imageIds.has(plate.imageId)) {
+                    imageIds.add(plate.imageId);
+                    const img = state.images.find(i => i.id === plate.imageId);
+                    if (img) {
+                        imageFiles.push({
+                            image: img.filename,
+                            label: img.filename.replace(/\.[^/.]+$/, '') + '.txt'
+                        });
+                    }
+                }
+            });
+            
+            els.deleteCount.textContent = imageFiles.length;
+            els.deleteFileList.innerHTML = imageFiles.map(f => 
+                `<div>${f.image}</div><div style="color: var(--text-tertiary);">└ ${f.label}</div>`
+            ).join('');
+            
+            els.deleteModal.classList.add('active');
+            els.deleteModalOverlay.classList.add('active');
+        }
+        
+        function hideDeleteConfirmation() {
+            els.deleteModal.classList.remove('active');
+            els.deleteModalOverlay.classList.remove('active');
+        }
+        
+        async function executeDeleteImages() {
+            hideDeleteConfirmation();
+            showLoading('Deleting images...', 'Please wait');
+            
+            const selectedKeys = Array.from(state.selectedPlates);
+            const imageIds = new Set();
+            
+            selectedKeys.forEach(key => {
+                const plate = state.plates.find(p => p.key === key);
+                if (plate) imageIds.add(plate.imageId);
+            });
+            
+            const imagesToDelete = Array.from(imageIds);
+            let deleted = 0;
+            let failed = 0;
+            
+            try {
+                for (const imageId of imagesToDelete) {
+                    const img = state.images.find(i => i.id === imageId);
+                    if (!img) continue;
+                    
+                    const resp = await fetch('/api/delete-image', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            split: img.split,
+                            filename: img.filename
+                        })
+                    });
+                    
+                    if (resp.ok) {
+                        deleted++;
+                        // Remove from state
+                        state.images = state.images.filter(i => i.id !== imageId);
+                    } else {
+                        failed++;
+                        console.error('Failed to delete:', img.filename);
+                    }
+                }
+                
+                // Clear selection and refresh
+                state.selectedPlates.clear();
+                extractPlates();
+                applyFilters();
+                updateStats();
+                updateSelectionUI();
+                
+                alert(`Deleted ${deleted} image(s).${failed > 0 ? ` Failed: ${failed}` : ''}`);
+                
+            } catch (e) {
+                console.error('Delete error:', e);
+                alert('Error during deletion: ' + e.message);
+            } finally {
+                hideLoading();
+            }
+        }
+
+        function approvePlate(key, event) {
+            event.stopPropagation();
+            state.approvedPlates.add(key);
+            state.rejectedPlates.delete(key);
+            state.hasChanges = true;
+            els.saveBtn.disabled = false;
+            applyFilters();
+        }
+
+        function swapPlate(key, event) {
+            event.stopPropagation();
+            const plate = state.plates.find(p => p.key === key);
+            if (!plate) return;
+            
+            const currentClass = getCurrentClass(plate);
+            const newClass = currentClass === PLATE_OLD_ID ? PLATE_NEW_ID : PLATE_OLD_ID;
+            
+            state.changes.set(key, { from: currentClass, to: newClass });
+            state.rejectedPlates.add(key);
+            state.approvedPlates.delete(key);
+            state.hasChanges = true;
+            els.saveBtn.disabled = false;
+            applyFilters();
+        }
+
+        function previewPlate(key) {
+            const plate = state.plates.find(p => p.key === key);
+            if (!plate) return;
+            
+            const isOld = getCurrentClass(plate) === PLATE_OLD_ID;
+            
+            els.modalContent.innerHTML = `
+                <div style="position: relative; margin-bottom: var(--space-4);">
+                    <canvas id="previewCanvas" style="max-width: 100%; border-radius: var(--radius-lg);"></canvas>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); margin-bottom: var(--space-4);">
+                    <div style="background: var(--bg-card); padding: var(--space-4); border-radius: var(--radius-lg);">
+                        <div style="font-size: 0.75rem; color: var(--text-tertiary); margin-bottom: var(--space-1);">Current Class</div>
+                        <div style="font-size: 1.25rem; font-weight: 700; color: ${isOld ? 'var(--plate-old)' : 'var(--plate-new)'};">
+                            ${isOld ? PLATE_OLD_NAME : PLATE_NEW_NAME}
+                        </div>
+                    </div>
+                    <div style="background: var(--bg-card); padding: var(--space-4); border-radius: var(--radius-lg);">
+                        ${plate.confidence !== null ? `<div style="font-size: 0.75rem; color: var(--text-tertiary); margin-bottom: var(--space-1);">Confidence</div><div style="font-size: 1.25rem; font-weight: 700;">${(plate.confidence * 100).toFixed(1)}%</div>` : '<div style="font-size: 0.875rem; color: var(--text-tertiary);">No confidence data</div>'}
+                    </div>
+                </div>
+                <div style="background: var(--bg-card); padding: var(--space-4); border-radius: var(--radius-lg);">
+                    <div style="font-size: 0.75rem; color: var(--text-tertiary); margin-bottom: var(--space-2);">Bounding Box</div>
+                    <code style="font-family: 'JetBrains Mono', monospace; font-size: 0.875rem;">
+                        x: ${plate.bbox.x.toFixed(4)}, y: ${plate.bbox.y.toFixed(4)}<br>
+                        w: ${plate.bbox.w.toFixed(4)}, h: ${plate.bbox.h.toFixed(4)}
+                    </code>
+                </div>
+                ${plate.issues.length > 0 ? `
+                    <div style="margin-top: var(--space-4); padding: var(--space-4); background: var(--warning-light); border: 1px solid var(--warning); border-radius: var(--radius-lg);">
+                        <div style="font-weight: 600; color: var(--warning); margin-bottom: var(--space-2);">⚠️ Detected Issues</div>
+                        ${plate.issues.map(i => `<div style="font-size: 0.875rem; color: var(--warning);">• ${i.name}</div>`).join('')}
+                    </div>
+                ` : ''}
+            `;
+            
+            els.modal.classList.add('active');
+            els.modalOverlay.classList.add('active');
+            
+            // Draw image with bbox on canvas
+            setTimeout(() => {
+                const canvas = document.getElementById('previewCanvas');
+                if (!canvas) return;
+                const ctx = canvas.getContext('2d');
+                
+                const img = new Image();
+                img.onload = () => {
+                    // Set canvas size to match image
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    
+                    // Draw image
+                    ctx.drawImage(img, 0, 0);
+                    
+                    // Draw bbox
+                    const bx = (plate.bbox.x - plate.bbox.w/2) * img.width;
+                    const by = (plate.bbox.y - plate.bbox.h/2) * img.height;
+                    const bw = plate.bbox.w * img.width;
+                    const bh = plate.bbox.h * img.height;
+                    
+                    ctx.strokeStyle = isOld ? '#ec4899' : '#8b5cf6';
+                    ctx.lineWidth = Math.max(3, img.width / 300);
+                    ctx.strokeRect(bx, by, bw, bh);
+                    
+                    // Draw label
+                    ctx.fillStyle = isOld ? '#ec4899' : '#8b5cf6';
+                    ctx.fillRect(bx, by - 30, bw, 30);
+                    ctx.fillStyle = '#fff';
+                    ctx.font = `bold ${Math.max(14, img.width/50)}px Inter, sans-serif`;
+                    ctx.fillText(isOld ? 'OLD' : 'NEW', bx + 5, by - 8);
+                };
+                img.src = plate.imagePath;
+            }, 100);
+        }
+
+        // Batch operations
+        els.selectAll.addEventListener('change', () => {
+            if (els.selectAll.checked) {
+                state.filteredPlates.forEach(p => state.selectedPlates.add(p.key));
+            } else {
+                state.filteredPlates.forEach(p => state.selectedPlates.delete(p.key));
+            }
+            renderPlates();
+        });
+
+        // Select All on Page button
+        document.getElementById('selectPageBtn').addEventListener('click', () => {
+            // Get plates visible on current page
+            const startIdx = (state.currentPage - 1) * state.pageSize;
+            const endIdx = Math.min(startIdx + state.pageSize, state.filteredPlates.length);
+            const platesToShow = state.filteredPlates.slice(startIdx, endIdx);
+            
+            // Select all plates on current page
+            platesToShow.forEach(p => state.selectedPlates.add(p.key));
+            els.selectAll.checked = true;
+            renderPlates();
+        });
+
+        els.batchApprove.addEventListener('click', () => {
+            state.selectedPlates.forEach(key => {
+                state.approvedPlates.add(key);
+                state.rejectedPlates.delete(key);
+            });
+            state.hasChanges = true;
+            els.saveBtn.disabled = false;
+            state.selectedPlates.clear();
+            applyFilters();
+        });
+
+        els.batchSwap.addEventListener('click', () => {
+            state.selectedPlates.forEach(key => {
+                const plate = state.plates.find(p => p.key === key);
+                if (plate) {
+                    const currentClass = getCurrentClass(plate);
+                    const newClass = currentClass === PLATE_OLD_ID ? PLATE_NEW_ID : PLATE_OLD_ID;
+                    state.changes.set(key, { from: currentClass, to: newClass });
+                    state.rejectedPlates.add(key);
+                    state.approvedPlates.delete(key);
+                }
+            });
+            state.hasChanges = true;
+            els.saveBtn.disabled = false;
+            state.selectedPlates.clear();
+            applyFilters();
+        });
+
+        document.getElementById('batchSwapAllOld').addEventListener('click', () => {
+            if (!confirm('Swap ALL plate_old to plate_new?')) return;
+            state.plates.forEach(p => {
+                if (getCurrentClass(p) === PLATE_OLD_ID) {
+                    state.changes.set(p.key, { from: PLATE_OLD_ID, to: PLATE_NEW_ID });
+                    state.rejectedPlates.add(p.key);
+                }
+            });
+            state.hasChanges = true;
+            els.saveBtn.disabled = false;
+            applyFilters();
+        });
+
+        document.getElementById('batchSwapAllNew').addEventListener('click', () => {
+            if (!confirm('Swap ALL plate_new to plate_old?')) return;
+            state.plates.forEach(p => {
+                if (getCurrentClass(p) === PLATE_NEW_ID) {
+                    state.changes.set(p.key, { from: PLATE_NEW_ID, to: PLATE_OLD_ID });
+                    state.rejectedPlates.add(p.key);
+                }
+            });
+            state.hasChanges = true;
+            els.saveBtn.disabled = false;
+            applyFilters();
+        });
+
+        // Regenerate manifest
+        document.getElementById('regenerateManifest').addEventListener('click', async () => {
+            if (!confirm('Regenerate manifest from disk?\n\nThis will rescan all label files and may take a moment. Use this if counts seem incorrect.')) return;
+            
+            showLoading('Regenerating manifest...', 'Scanning dataset');
+            try {
+                const resp = await fetch('/api/regenerate', { method: 'POST' });
+                const data = await resp.json();
+                
+                if (data.success) {
+                    alert(`Manifest regenerated!\n\n${data.stats.totalImages} images\n${data.stats.totalObjects} objects`);
+                    await hardRefresh();
+                } else {
+                    throw new Error(data.error || 'Failed');
+                }
+            } catch (e) {
+                alert('Error: ' + e.message);
+            } finally {
+                hideLoading();
+            }
+        });
+
+        // Delete selected images
+        els.batchDeleteImages.addEventListener('click', showDeleteConfirmation);
+        
+        // Delete modal handlers
+        els.deleteModalClose.addEventListener('click', hideDeleteConfirmation);
+        els.deleteModalCancel.addEventListener('click', hideDeleteConfirmation);
+        els.deleteModalOverlay.addEventListener('click', hideDeleteConfirmation);
+        els.deleteModalConfirm.addEventListener('click', executeDeleteImages);
+
+        // Filters
+        els.filterClass.addEventListener('change', applyFilters);
+        // els.filterConf.addEventListener('change', applyFilters);  // REMOVED
+
+        // Sort buttons
+        document.querySelectorAll('.sort-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.sort-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                state.sortBy = btn.dataset.sort;
+                applyFilters();
+            });
+        });
+
+        // Modal
+        els.modalClose.addEventListener('click', () => {
+            els.modal.classList.remove('active');
+            els.modalOverlay.classList.remove('active');
+        });
+        els.modalOverlay.addEventListener('click', () => {
+            els.modal.classList.remove('active');
+            els.modalOverlay.classList.remove('active');
+        });
+
+        // Save changes
+        els.saveBtn.addEventListener('click', async () => {
+            if (state.changes.size === 0) return;
+            
+            showLoading();
+            try {
+                // Group changes by image
+                const imageChanges = new Map();
+                
+                state.changes.forEach((change, key) => {
+                    const [imageId, annId] = key.split('|');
+                    if (!imageChanges.has(imageId)) {
+                        imageChanges.set(imageId, []);
+                    }
+                    imageChanges.get(imageId).push({
+                        annId: parseInt(annId),
+                        from: change.from,
+                        to: change.to
+                    });
+                });
+                
+                const payload = {
+                    changes: Array.from(imageChanges.entries()).map(([imageId, changes]) => ({
+                        imageId,
+                        changes
+                    }))
+                };
+                
+                const resp = await fetch('/api/save-changes', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                if (resp.ok) {
+                    const data = await resp.json();
+                    alert(`Saved ${data.updated} label files successfully!`);
+                    
+                    // IMPORTANT: Update plates with new classIds before clearing changes
+                    state.changes.forEach((change, key) => {
+                        const plate = state.plates.find(p => p.key === key);
+                        if (plate) {
+                            plate.classId = change.to;
+                            plate.className = change.to === PLATE_OLD_ID ? PLATE_OLD_NAME : PLATE_NEW_NAME;
+                        }
+                    });
+                    
+                    state.changes.clear();
+                    state.hasChanges = false;
+                    state.approvedPlates.clear();
+                    state.rejectedPlates.clear();
+                    state.selectedPlates.clear();
+                    els.saveBtn.disabled = true;
+                    // Hard reload with cache clearing
+                    window.location.href = window.location.href.split('?')[0] + '?t=' + Date.now();
+                } else {
+                    throw new Error('Save failed');
+                }
+            } catch (e) {
+                alert('Error saving: ' + e.message);
+            } finally {
+                hideLoading();
+            }
+        });
+
+        function showLoading() { document.getElementById('loadingOverlay').classList.add('active'); }
+        function hideLoading() { document.getElementById('loadingOverlay').classList.remove('active'); }
+
+        // IntersectionObserver for lazy-loaded images
+        const bboxObserver = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    const img = entry.target;
+                    const key = img.parentElement?.dataset?.key;
+                    if (key && img.complete) {
+                        positionBbox(img, key);
+                    }
+                }
+            });
+        }, { root: els.plateGrid, threshold: 0.5 });
+
+        // Window resize handler
+        let resizeTimeout;
+        window.addEventListener('resize', () => {
+            clearTimeout(resizeTimeout);
+            resizeTimeout = setTimeout(refreshAllBboxes, 250);
+        });
+
+        // ===== AI MODEL UPLOAD & SCAN =====
+        
+        let aiModelLoaded = false;
+        let aiModelPath = null;
+        
+        // Model upload UI handlers
+        const modelUploadZone = document.getElementById('modelUploadZone');
+        const modelInput = document.getElementById('modelInput');
+        const modelStatus = document.getElementById('modelStatus');
+        const runAiScanBtn = document.getElementById('runAiScanBtn');
+        const confThreshold = document.getElementById('confThreshold');
+        const confValue = document.getElementById('confValue');
+        
+        modelUploadZone.addEventListener('click', () => modelInput.click());
+        modelUploadZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            modelUploadZone.style.borderColor = 'var(--accent)';
+        });
+        modelUploadZone.addEventListener('dragleave', () => {
+            modelUploadZone.style.borderColor = '';
+        });
+        modelUploadZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            modelUploadZone.style.borderColor = '';
+            if (e.dataTransfer.files[0]) uploadModel(e.dataTransfer.files[0]);
+        });
+        modelInput.addEventListener('change', (e) => {
+            if (e.target.files[0]) uploadModel(e.target.files[0]);
+        });
+        
+        // Confidence slider
+        confThreshold.addEventListener('input', () => {
+            confValue.textContent = confThreshold.value + '%';
+        });
+        
+        async function uploadModel(file) {
+            if (!file.name.endsWith('.pt')) {
+                alert('Please upload a .pt model file');
+                return;
+            }
+            
+            showLoading('Uploading model...', 'This may take a moment');
+            
+            const formData = new FormData();
+            formData.append('model', file);
+            
+            try {
+                const resp = await fetch('/api/upload-cls-model', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await resp.json();
+                
+                if (data.success) {
+                    aiModelLoaded = true;
+                    aiModelPath = data.path;
+                    
+                    modelStatus.className = 'model-status loaded';
+                    modelStatus.innerHTML = `
+                        <span class="model-status-icon">✅</span>
+                        <div class="model-status-text">
+                            <div class="model-status-title">${file.name}</div>
+                            <div class="model-status-desc">Model loaded successfully</div>
+                        </div>
+                    `;
+                    
+                    modelUploadZone.style.display = 'none';
+                    document.getElementById('aiSettings').style.display = 'block';
+                    runAiScanBtn.disabled = false;
+                    
+                    console.log('Model uploaded successfully:', data.path);
+                } else {
+                    throw new Error(data.error || 'Upload failed');
+                }
+            } catch (e) {
+                alert('Error uploading model: ' + e.message);
+            } finally {
+                hideLoading();
+            }
+        }
+        
+        // Run AI scan
+        runAiScanBtn.addEventListener('click', runAiScan);
+        
+        async function runAiScan() {
+            if (!aiModelLoaded) return;
+            
+            showLoading('Running AI scan...', 'This may take several minutes');
+            
+            const settings = {
+                split: 'all',  // Scan all plates
+                confThreshold: parseInt(confThreshold.value) / 100,
+                modelPath: aiModelPath
+            };
+            
+            try {
+                const resp = await fetch('/api/auto-fix-start', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(settings)
+                });
+                
+                if (!resp.ok) throw new Error('Failed to start AI scan');
+                
+                // Process stream
+                const reader = resp.body.getReader();
+                const decoder = new TextDecoder();
+                let matches = 0, mismatches = 0;
+                
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    
+                    const lines = decoder.decode(value).split('\n');
+                    for (const line of lines) {
+                        if (line.trim()) {
+                            try {
+                                const data = JSON.parse(line);
+                                
+                                if (data.type === 'result') {
+                                    // Update plate with AI prediction
+                                    const plate = state.plates.find(p => p.key === `${data.imageId}|${data.plateId}`);
+                                    if (plate) {
+                                        plate.aiPrediction = {
+                                            class: data.aiClass,
+                                            confidence: data.aiConf,
+                                            mismatch: data.mismatch
+                                        };
+                                    }
+                                    
+                                    if (data.mismatch) mismatches++;
+                                    else matches++;
+                                }
+                                
+                                if (data.type === 'complete') {
+                                    console.log('AI scan complete:', data);
+                                    document.getElementById('aiMatches').textContent = matches;
+                                    document.getElementById('aiMismatches').textContent = mismatches;
+                                    document.getElementById('aiStats').style.display = 'block';
+                                }
+                            } catch (e) {
+                                console.error('Parse error:', e);
+                            }
+                        }
+                    }
+                }
+                
+                hideLoading();
+                
+                // Show AI filter and sort options
+                document.getElementById('aiFilterGroup').style.display = 'block';
+                document.getElementById('sortAiConf').style.display = 'block';
+                document.getElementById('sortAiMismatch').style.display = 'block';
+                
+                // Add event listeners for AI filters
+                const filterAi = document.getElementById('filterAi');
+                const sortBy = document.getElementById('sortBy');
+                if (filterAi && !filterAi.dataset.listenerAdded) {
+                    filterAi.addEventListener('change', applyFilters);
+                    filterAi.dataset.listenerAdded = 'true';
+                }
+                if (sortBy && !sortBy.dataset.listenerAdded) {
+                    sortBy.addEventListener('change', applyFilters);
+                    sortBy.dataset.listenerAdded = 'true';
+                }
+                
+                // Auto-sort by mismatches first
+                sortBy.value = 'ai-mismatch';
+                applyFilters();
+                
+                alert(`AI scan complete!\n\nMatches: ${matches}\nMismatches: ${mismatches}\n\nMismatch cards are highlighted and sorted to the top.`);
+                
+            } catch (e) {
+                hideLoading();
+                alert('Error during AI scan: ' + e.message);
+            }
+        }
+
+        // Start
+        init();
+    </script>
+</body>
+</html>

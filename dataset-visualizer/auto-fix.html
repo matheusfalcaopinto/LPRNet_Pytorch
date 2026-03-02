@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YOLO Auto-Fix - AI Plate Classification</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-50: #eff6ff; --primary-100: #dbeafe; --primary-200: #bfdbfe;
+            --primary-300: #93c5fd; --primary-400: #60a5fa; --primary-500: #3b82f6;
+            --accent: #6366f1; --accent-hover: #818cf8; --accent-light: rgba(99, 102, 241, 0.15);
+            --success: #10b981; --success-light: rgba(16, 185, 129, 0.15);
+            --warning: #f59e0b; --warning-light: rgba(245, 158, 11, 0.15);
+            --danger: #ef4444; --danger-light: rgba(239, 68, 68, 0.15);
+            --info: #06b6d4; --info-light: rgba(6, 182, 212, 0.15);
+            --bg-base: #0f1115; --bg-elevated: #181a20; --bg-surface: #1f2128;
+            --bg-card: #252830; --bg-hover: #2a2d36; --bg-active: #323642;
+            --border-subtle: rgba(255, 255, 255, 0.06); --border-default: rgba(255, 255, 255, 0.1);
+            --text-primary: #f8fafc; --text-secondary: #94a3b8; --text-tertiary: #64748b;
+            --plate-old: #ec4899; --plate-new: #8b5cf6; --ai-confidence: #06b6d4;
+            --radius-sm: 6px; --radius-md: 8px; --radius-lg: 12px; --radius-xl: 16px;
+            --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem;
+            --space-5: 1.25rem; --space-6: 1.5rem; --space-8: 2rem;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg-base); color: var(--text-primary); height: 100vh; overflow: hidden; font-size: 14px; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg-elevated); }
+        ::-webkit-scrollbar-thumb { background: var(--bg-hover); border-radius: var(--radius-full); }
+
+        .app { display: flex; flex-direction: column; height: 100vh; }
+
+        /* Header */
+        .header { height: 64px; background: var(--bg-elevated); border-bottom: 1px solid var(--border-default); display: flex; align-items: center; justify-content: space-between; padding: 0 var(--space-6); }
+        .logo { display: flex; align-items: center; gap: var(--space-3); }
+        .logo-icon { width: 40px; height: 40px; background: linear-gradient(135deg, var(--ai-confidence) 0%, var(--accent) 100%); border-radius: var(--radius-lg); display: flex; align-items: center; justify-content: center; font-size: 20px; animation: pulse 2s infinite; }
+        @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(6, 182, 212, 0.4); } 50% { box-shadow: 0 0 0 10px rgba(6, 182, 212, 0); } }
+        .logo h1 { font-size: 1.125rem; font-weight: 700; }
+        .logo p { font-size: 0.75rem; color: var(--text-tertiary); }
+        .nav-links { display: flex; gap: var(--space-4); }
+        .nav-link { color: var(--text-secondary); text-decoration: none; font-size: 0.875rem; font-weight: 500; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); transition: all 150ms; }
+        .nav-link:hover, .nav-link.active { color: var(--text-primary); background: var(--bg-hover); }
+
+        /* Main Layout */
+        .main { flex: 1; display: flex; overflow: hidden; }
+        .sidebar { width: 380px; background: var(--bg-elevated); border-right: 1px solid var(--border-default); overflow-y: auto; }
+        .content { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+
+        /* Sidebar Sections */
+        .sidebar-section { padding: var(--space-5); border-bottom: 1px solid var(--border-subtle); }
+        .section-title { font-size: 0.75rem; font-weight: 700; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: var(--space-4); }
+
+        /* Model Upload */
+        .model-status { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-4); background: var(--bg-card); border: 1px solid var(--border-default); border-radius: var(--radius-lg); margin-bottom: var(--space-4); }
+        .model-status.loaded { border-color: var(--success); background: var(--success-light); }
+        .model-status-icon { font-size: 1.5rem; }
+        .model-status-text { flex: 1; }
+        .model-status-title { font-weight: 600; font-size: 0.9375rem; }
+        .model-status-desc { font-size: 0.75rem; color: var(--text-tertiary); margin-top: 2px; }
+
+        .upload-zone { border: 2px dashed var(--border-default); border-radius: var(--radius-xl); padding: var(--space-6); text-align: center; transition: all 150ms; cursor: pointer; background: var(--bg-card); }
+        .upload-zone:hover { border-color: var(--accent); background: var(--accent-light); }
+        .upload-icon { font-size: 2.5rem; margin-bottom: var(--space-3); }
+        .upload-text { font-weight: 600; }
+        .upload-hint { font-size: 0.8125rem; color: var(--text-tertiary); margin-top: var(--space-1); }
+        .file-input { display: none; }
+
+        /* Settings */
+        .setting-group { margin-bottom: var(--space-4); }
+        .setting-label { display: block; font-size: 0.8125rem; font-weight: 600; color: var(--text-secondary); margin-bottom: var(--space-2); }
+        .setting-select, .setting-input {
+            width: 100%; padding: var(--space-3); background: var(--bg-card); border: 1px solid var(--border-default);
+            color: var(--text-primary); border-radius: var(--radius-md); font-size: 0.875rem;
+        }
+        .setting-select:focus { outline: none; border-color: var(--accent); }
+        .setting-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
+
+        /* Confidence Threshold Slider */
+        .slider-container { display: flex; align-items: center; gap: var(--space-3); }
+        .slider { flex: 1; -webkit-appearance: none; height: 6px; background: var(--bg-hover); border-radius: var(--radius-full); outline: none; }
+        .slider::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; background: var(--accent); border-radius: 50%; cursor: pointer; }
+        .slider-value { min-width: 50px; text-align: right; font-weight: 600; color: var(--accent); }
+
+        /* Action Buttons */
+        .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); padding: var(--space-3) var(--space-5); border: 1px solid var(--border-default); background: var(--bg-card); color: var(--text-secondary); cursor: pointer; border-radius: var(--radius-md); font-size: 0.875rem; font-weight: 600; transition: all 150ms; }
+        .btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+        .btn-primary { background: var(--accent); border-color: var(--accent); color: white; }
+        .btn-primary:hover { background: var(--accent-hover); box-shadow: 0 0 20px rgba(99, 102, 241, 0.4); }
+        .btn-success { background: var(--success); border-color: var(--success); color: white; }
+        .btn-danger { background: var(--danger); border-color: var(--danger); color: white; }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none !important; }
+        .btn-block { width: 100%; }
+
+        /* Content Area */
+        .content-header { padding: var(--space-4) var(--space-6); background: var(--bg-surface); border-bottom: 1px solid var(--border-default); display: flex; justify-content: space-between; align-items: center; }
+        .job-status { display: flex; align-items: center; gap: var(--space-3); }
+        .status-indicator { width: 8px; height: 8px; border-radius: 50%; }
+        .status-indicator.idle { background: var(--text-tertiary); }
+        .status-indicator.running { background: var(--success); animation: blink 1s infinite; }
+        .status-indicator.error { background: var(--danger); }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+        /* Progress Section */
+        .progress-section { padding: var(--space-4) var(--space-6); background: var(--bg-card); border-bottom: 1px solid var(--border-default); }
+        .progress-header { display: flex; justify-content: space-between; margin-bottom: var(--space-2); }
+        .progress-stats { display: flex; gap: var(--space-4); font-size: 0.8125rem; color: var(--text-secondary); }
+        .progress-bar { height: 8px; background: var(--bg-hover); border-radius: var(--radius-full); overflow: hidden; }
+        .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--ai-confidence)); transition: width 300ms ease; }
+
+        /* Real-time Viewer */
+        .viewer { flex: 1; display: flex; overflow: hidden; }
+        .preview-panel { flex: 1; padding: var(--space-6); overflow-y: auto; background: var(--bg-base); }
+        .stats-panel { width: 400px; background: var(--bg-elevated); border-left: 1px solid var(--border-default); overflow-y: auto; }
+
+        /* Current Processing Card */
+        .processing-card { background: var(--bg-card); border: 1px solid var(--border-default); border-radius: var(--radius-xl); padding: var(--space-6); margin-bottom: var(--space-6); }
+        .processing-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-4); }
+        .processing-title { font-size: 1rem; font-weight: 700; }
+        .processing-step { font-size: 0.8125rem; color: var(--text-secondary); }
+        
+        .processing-visual { display: grid; grid-template-columns: 2fr 1fr; gap: var(--space-4); margin-bottom: var(--space-4); }
+        .image-box { background: var(--bg-base); border-radius: var(--radius-lg); overflow: hidden; position: relative; }
+        .image-box img { width: 100%; height: 100%; object-fit: contain; }
+        .image-box-label { position: absolute; top: var(--space-2); left: var(--space-2); background: rgba(0,0,0,0.8); padding: var(--space-1) var(--space-3); border-radius: var(--radius-md); font-size: 0.75rem; font-weight: 600; }
+        .crop-preview { aspect-ratio: 16/10; }
+        .plate-crop { aspect-ratio: 4/1; }
+
+        .ai-prediction { background: var(--bg-surface); border-radius: var(--radius-lg); padding: var(--space-4); text-align: center; }
+        .ai-label { font-size: 0.75rem; color: var(--text-tertiary); margin-bottom: var(--space-2); }
+        .ai-result { font-size: 1.5rem; font-weight: 700; margin-bottom: var(--space-2); }
+        .ai-result.old { color: var(--plate-old); }
+        .ai-result.new { color: var(--plate-new); }
+        .ai-confidence { font-size: 1.125rem; color: var(--ai-confidence); font-weight: 600; }
+        .ai-match { margin-top: var(--space-3); padding: var(--space-2); border-radius: var(--radius-md); font-size: 0.8125rem; font-weight: 600; }
+        .ai-match.correct { background: var(--success-light); color: var(--success); }
+        .ai-match.mismatch { background: var(--warning-light); color: var(--warning); }
+
+        /* Results Grid */
+        .results-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-4); }
+        .result-card { background: var(--bg-card); border: 1px solid var(--border-default); border-radius: var(--radius-lg); overflow: hidden; }
+        .result-card.mismatch { border-color: var(--warning); }
+        .result-card.correct { border-color: var(--success); }
+        .result-image { aspect-ratio: 16/10; background: var(--bg-base); position: relative; }
+        .result-image img { width: 100%; height: 100%; object-fit: cover; }
+        .result-badge { position: absolute; top: var(--space-2); right: var(--space-2); padding: var(--space-1) var(--space-2); border-radius: var(--radius-md); font-size: 0.6875rem; font-weight: 700; }
+        .result-badge.correct { background: var(--success); color: white; }
+        .result-badge.mismatch { background: var(--warning); color: #000; }
+        .result-info { padding: var(--space-3); }
+        .result-label { font-size: 0.8125rem; font-weight: 600; margin-bottom: var(--space-1); }
+        .result-ai { font-size: 0.75rem; color: var(--text-tertiary); }
+
+        /* Stats Panel */
+        .stats-section { padding: var(--space-5); border-bottom: 1px solid var(--border-subtle); }
+        .stats-section:last-child { border-bottom: none; }
+        .stats-section-title { font-size: 0.75rem; font-weight: 700; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: var(--space-4); }
+
+        .metric-row { display: flex; justify-content: space-between; align-items: center; padding: var(--space-3) 0; border-bottom: 1px solid var(--border-subtle); }
+        .metric-row:last-child { border-bottom: none; }
+        .metric-label { font-size: 0.875rem; color: var(--text-secondary); }
+        .metric-value { font-size: 1rem; font-weight: 700; }
+        .metric-value.success { color: var(--success); }
+        .metric-value.warning { color: var(--warning); }
+        .metric-value.error { color: var(--danger); }
+
+        .confusion-matrix { display: grid; grid-template-columns: auto 1fr 1fr; gap: var(--space-2); margin-top: var(--space-3); }
+        .matrix-header { font-size: 0.75rem; font-weight: 600; color: var(--text-tertiary); padding: var(--space-2); text-align: center; }
+        .matrix-label { font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); padding: var(--space-2); display: flex; align-items: center; }
+        .matrix-cell { background: var(--bg-card); padding: var(--space-3); border-radius: var(--radius-md); text-align: center; font-weight: 700; }
+        .matrix-cell.high { background: var(--success-light); color: var(--success); }
+        .matrix-cell.low { background: var(--danger-light); color: var(--danger); }
+
+        /* Log Output */
+        .log-container { background: var(--bg-base); border: 1px solid var(--border-default); border-radius: var(--radius-lg); padding: var(--space-4); font-family: 'JetBrains Mono', monospace; font-size: 0.8125rem; max-height: 200px; overflow-y: auto; }
+        .log-line { margin-bottom: var(--space-2); color: var(--text-secondary); }
+        .log-line.error { color: var(--danger); }
+        .log-line.success { color: var(--success); }
+        .log-line.info { color: var(--ai-confidence); }
+
+        /* Empty State */
+        .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--text-tertiary); text-align: center; padding: var(--space-12); }
+        .empty-state-icon { font-size: 5rem; margin-bottom: var(--space-6); }
+        .empty-state h3 { color: var(--text-primary); font-size: 1.5rem; margin-bottom: var(--space-3); }
+
+        /* Loading Overlay */
+        .loading-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(15, 17, 21, 0.95); z-index: 300; flex-direction: column; justify-content: center; align-items: center; gap: var(--space-6); backdrop-filter: blur(4px); }
+        .loading-overlay.active { display: flex; }
+        .spinner { width: 64px; height: 64px; border: 4px solid var(--border-default); border-top-color: var(--ai-confidence); border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .loading-text { font-size: 1.25rem; font-weight: 600; }
+        .loading-subtext { color: var(--text-tertiary); }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <header class="header">
+            <div class="logo">
+                <div class="logo-icon">🤖</div>
+                <div>
+                    <h1>AI Auto-Fix</h1>
+                    <p>YOLO Classification Label Correction</p>
+                </div>
+            </div>
+            <nav class="nav-links">
+                <a href="/" class="nav-link">Visualizer</a>
+                <a href="/inference.html" class="nav-link">Inference</a>
+                <a href="/video-extractor.html" class="nav-link">Extractor</a>
+                <a href="/auto-labeler.html" class="nav-link">Auto Labeler</a>
+                <a href="/model-benchmark.html" class="nav-link">Benchmark</a>
+                <a href="/label-fixer.html" class="nav-link">Label Fixer</a>
+                <a href="/auto-fix.html" class="nav-link active">Auto-Fix</a>
+            </nav>
+        </header>
+
+        <div class="main">
+            <aside class="sidebar">
+                <div class="sidebar-section">
+                    <div class="section-title">Classification Model</div>
+                    
+                    <div class="model-status" id="modelStatus">
+                        <span class="model-status-icon">📦</span>
+                        <div class="model-status-text">
+                            <div class="model-status-title">No Model Loaded</div>
+                            <div class="model-status-desc">Upload your YOLOv8-cls model</div>
+                        </div>
+                    </div>
+
+                    <div class="upload-zone" id="modelUploadZone">
+                        <div class="upload-icon">🔥</div>
+                        <div class="upload-text">Drop model here</div>
+                        <div class="upload-hint">best.pt file</div>
+                        <input type="file" class="file-input" id="modelInput" accept=".pt">
+                    </div>
+                </div>
+
+                <div class="sidebar-section">
+                    <div class="section-title">Settings</div>
+                    
+                    <div class="setting-group">
+                        <label class="setting-label">Dataset Split</label>
+                        <select class="setting-select" id="datasetSplit">
+                            <option value="val">Validation Set</option>
+                            <option value="train">Training Set (Sample)</option>
+                            <option value="all">All Images</option>
+                        </select>
+                    </div>
+
+                    <div class="setting-group">
+                        <label class="setting-label">AI Confidence Threshold</label>
+                        <div class="slider-container">
+                            <input type="range" class="slider" id="confThreshold" min="50" max="99" value="80">
+                            <span class="slider-value" id="confValue">80%</span>
+                        </div>
+                    </div>
+
+                    <div class="setting-group">
+                        <label class="setting-label">Auto-Correction Mode</label>
+                        <select class="setting-select" id="autoCorrectMode">
+                            <option value="suggest">Suggest Only (Review First)</option>
+                            <option value="auto_high">Auto-fix High Confidence (>90%)</option>
+                            <option value="auto_all">Auto-fix All Mismatches</option>
+                        </select>
+                    </div>
+
+                    <div class="setting-group">
+                        <label class="setting-label">Visualization Speed</label>
+                        <select class="setting-select" id="vizSpeed">
+                            <option value="fast">Fast (No preview, process all)</option>
+                            <option value="normal" selected>Normal (Real-time)</option>
+                            <option value="slow">Slow (Detailed)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="sidebar-section">
+                    <div class="section-title">Action</div>
+                    <button class="btn btn-primary btn-block" id="startBtn" disabled>
+                        <span>▶</span> Start AI Analysis
+                    </button>
+                    <button class="btn btn-success btn-block" id="applyBtn" disabled style="margin-top: var(--space-3);">
+                        <span>💾</span> Apply Corrections
+                    </button>
+                </div>
+            </aside>
+
+            <main class="content">
+                <div class="content-header">
+                    <div class="job-status">
+                        <span class="status-indicator idle" id="statusIndicator"></span>
+                        <span id="statusText">Ready to start</span>
+                    </div>
+                    <span id="processedCount">0 / 0 processed</span>
+                </div>
+
+                <div class="progress-section" id="progressSection" style="display: none;">
+                    <div class="progress-header">
+                        <div class="progress-stats">
+                            <span>📊 Analyzing...</span>
+                            <span id="progressMatches">Matches: 0</span>
+                            <span id="progressMismatches">Mismatches: 0</span>
+                            <span id="progressAccuracy">Accuracy: 0%</span>
+                        </div>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progressBar" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <div class="viewer">
+                    <div class="preview-panel" id="previewPanel">
+                        <div class="empty-state">
+                            <div class="empty-state-icon">🤖</div>
+                            <h3>AI Plate Classification</h3>
+                            <p>Upload your YOLOv8-cls model and click Start to begin automatic plate label correction</p>
+                        </div>
+                    </div>
+
+                    <div class="stats-panel" id="statsPanel" style="display: none;">
+                        <div class="stats-section">
+                            <div class="stats-section-title">Real-time Metrics</div>
+                            <div class="metric-row">
+                                <span class="metric-label">Total Plates</span>
+                                <span class="metric-value" id="totalPlates">0</span>
+                            </div>
+                            <div class="metric-row">
+                                <span class="metric-label">Correct Labels</span>
+                                <span class="metric-value success" id="correctLabels">0</span>
+                            </div>
+                            <div class="metric-row">
+                                <span class="metric-label">Mislabeled</span>
+                                <span class="metric-value warning" id="mislabeled">0</span>
+                            </div>
+                            <div class="metric-row">
+                                <span class="metric-label">AI Accuracy</span>
+                                <span class="metric-value" id="aiAccuracy">0%</span>
+                            </div>
+                        </div>
+
+                        <div class="stats-section">
+                            <div class="stats-section-title">Confusion Matrix</div>
+                            <div class="confusion-matrix">
+                                <div></div>
+                                <div class="matrix-header">AI: Old</div>
+                                <div class="matrix-header">AI: New</div>
+                                
+                                <div class="matrix-label">Label: Old</div>
+                                <div class="matrix-cell" id="matrixOO">0</div>
+                                <div class="matrix-cell" id="matrixON">0</div>
+                                
+                                <div class="matrix-label">Label: New</div>
+                                <div class="matrix-cell" id="matrixNO">0</div>
+                                <div class="matrix-cell" id="matrixNN">0</div>
+                            </div>
+                        </div>
+
+                        <div class="stats-section">
+                            <div class="stats-section-title">Recent Activity</div>
+                            <div class="log-container" id="activityLog"></div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="spinner"></div>
+        <div class="loading-text" id="loadingText">Loading...</div>
+        <div class="loading-subtext" id="loadingSubtext">Please wait</div>
+    </div>
+
+    <script>
+        // State
+        const state = {
+            modelLoaded: false,
+            modelPath: null,
+            isRunning: false,
+            plates: [],
+            results: [],
+            currentIndex: 0,
+            corrections: []
+        };
+
+        // DOM Elements
+        const els = {
+            modelStatus: document.getElementById('modelStatus'),
+            modelUploadZone: document.getElementById('modelUploadZone'),
+            modelInput: document.getElementById('modelInput'),
+            startBtn: document.getElementById('startBtn'),
+            applyBtn: document.getElementById('applyBtn'),
+            statusIndicator: document.getElementById('statusIndicator'),
+            statusText: document.getElementById('statusText'),
+            processedCount: document.getElementById('processedCount'),
+            progressSection: document.getElementById('progressSection'),
+            progressBar: document.getElementById('progressBar'),
+            previewPanel: document.getElementById('previewPanel'),
+            statsPanel: document.getElementById('statsPanel'),
+            loadingOverlay: document.getElementById('loadingOverlay'),
+            confThreshold: document.getElementById('confThreshold'),
+            confValue: document.getElementById('confValue'),
+            activityLog: document.getElementById('activityLog')
+        };
+
+        // Model upload
+        els.modelUploadZone.addEventListener('click', () => els.modelInput.click());
+        els.modelUploadZone.addEventListener('dragover', (e) => { e.preventDefault(); els.modelUploadZone.style.borderColor = 'var(--accent)'; });
+        els.modelUploadZone.addEventListener('dragleave', () => els.modelUploadZone.style.borderColor = '');
+        els.modelUploadZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            els.modelUploadZone.style.borderColor = '';
+            if (e.dataTransfer.files[0]) uploadModel(e.dataTransfer.files[0]);
+        });
+        els.modelInput.addEventListener('change', (e) => { if (e.target.files[0]) uploadModel(e.target.files[0]); });
+
+        async function uploadModel(file) {
+            if (!file.name.endsWith('.pt')) {
+                alert('Please upload a .pt model file');
+                return;
+            }
+
+            showLoading('Uploading model...', 'This may take a moment');
+            
+            const formData = new FormData();
+            formData.append('model', file);
+
+            try {
+                const resp = await fetch('/api/upload-cls-model', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await resp.json();
+                
+                if (data.success) {
+                    state.modelLoaded = true;
+                    state.modelPath = data.path;
+                    
+                    els.modelStatus.className = 'model-status loaded';
+                    els.modelStatus.innerHTML = `
+                        <span class="model-status-icon">✅</span>
+                        <div class="model-status-text">
+                            <div class="model-status-title">${file.name}</div>
+                            <div class="model-status-desc">Model loaded successfully</div>
+                        </div>
+                    `;
+                    
+                    els.startBtn.disabled = false;
+                    els.modelUploadZone.style.display = 'none';
+                    log('Model uploaded successfully', 'success');
+                } else {
+                    throw new Error(data.error || 'Upload failed');
+                }
+            } catch (e) {
+                alert('Error: ' + e.message);
+            } finally {
+                hideLoading();
+            }
+        }
+
+        // Confidence slider
+        els.confThreshold.addEventListener('input', () => {
+            els.confValue.textContent = els.confThreshold.value + '%';
+        });
+
+        // Start analysis
+        els.startBtn.addEventListener('click', startAnalysis);
+
+        async function startAnalysis() {
+            if (!state.modelLoaded) return;
+
+            state.isRunning = true;
+            state.results = [];
+            state.currentIndex = 0;
+            
+            updateStatus('running', 'Analyzing plates...');
+            els.progressSection.style.display = 'block';
+            els.statsPanel.style.display = 'block';
+            els.startBtn.disabled = true;
+
+            const settings = {
+                split: document.getElementById('datasetSplit').value,
+                confThreshold: parseInt(els.confThreshold.value) / 100,
+                autoCorrect: document.getElementById('autoCorrectMode').value,
+                vizSpeed: document.getElementById('vizSpeed').value,
+                modelPath: state.modelPath
+            };
+
+            try {
+                const resp = await fetch('/api/auto-fix-start', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(settings)
+                });
+
+                if (!resp.ok) throw new Error('Failed to start analysis');
+
+                // Process stream
+                const reader = resp.body.getReader();
+                const decoder = new TextDecoder();
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    const lines = decoder.decode(value).split('\n');
+                    for (const line of lines) {
+                        if (line.trim()) {
+                            try {
+                                const data = JSON.parse(line);
+                                handleStreamData(data);
+                            } catch (e) {}
+                        }
+                    }
+                }
+
+                updateStatus('success', 'Analysis complete');
+                els.applyBtn.disabled = state.results.filter(r => r.mismatch).length === 0;
+                
+            } catch (e) {
+                updateStatus('error', 'Error: ' + e.message);
+            } finally {
+                state.isRunning = false;
+                els.startBtn.disabled = false;
+            }
+        }
+
+        // Throttling for UI updates
+        let lastPlateUpdate = 0;
+        let pendingPlateUpdate = null;
+        
+        function handleStreamData(data) {
+            switch (data.type) {
+                case 'progress':
+                    updateProgress(data);
+                    break;
+                case 'plate':
+                    // Throttle plate visualization updates
+                    const vizSpeed = document.getElementById('vizSpeed').value;
+                    const throttleMs = vizSpeed === 'fast' ? 500 : vizSpeed === 'slow' ? 50 : 100;
+                    const now = Date.now();
+                    
+                    if (now - lastPlateUpdate >= throttleMs) {
+                        lastPlateUpdate = now;
+                        showPlateProcessing(data);
+                    } else {
+                        // Store pending update and schedule it
+                        pendingPlateUpdate = data;
+                        setTimeout(() => {
+                            if (pendingPlateUpdate === data) {
+                                lastPlateUpdate = Date.now();
+                                showPlateProcessing(data);
+                            }
+                        }, throttleMs);
+                    }
+                    break;
+                case 'result':
+                    addResult(data);
+                    break;
+                case 'complete':
+                    showFinalResults(data);
+                    break;
+            }
+        }
+
+        function updateProgress(data) {
+            const pct = (data.current / data.total) * 100;
+            els.progressBar.style.width = pct + '%';
+            els.processedCount.textContent = `${data.current} / ${data.total} processed`;
+            
+            document.getElementById('progressMatches').textContent = `Matches: ${data.matches || 0}`;
+            document.getElementById('progressMismatches').textContent = `Mismatches: ${data.mismatches || 0}`;
+            document.getElementById('progressAccuracy').textContent = `Accuracy: ${data.accuracy?.toFixed(1) || 0}%`;
+        }
+
+        function showPlateProcessing(data) {
+            // Skip if user selected "Fast (no preview)" option - add this option
+            const vizSpeed = document.getElementById('vizSpeed').value;
+            if (vizSpeed === 'fast') return; // Skip visual updates entirely for fast mode
+
+            els.previewPanel.innerHTML = `
+                <div class="processing-card">
+                    <div class="processing-header">
+                        <span class="processing-title">Processing: ${data.filename}</span>
+                        <span class="processing-step">Step: ${data.step}</span>
+                    </div>
+                    <div class="processing-visual">
+                        <div class="image-box crop-preview" style="position: relative;">
+                            <img src="${data.imageUrl}" alt="Full image" 
+                                 onerror="this.style.display='none'; this.parentElement.style.background='var(--bg-hover)'; this.parentElement.innerHTML+='<div style=\\'color: var(--text-tertiary); padding: 20px;\\'>Image load failed</div>';"
+                                 style="width: 100%; height: 100%; object-fit: contain;">
+                            ${data.bbox ? `<div style="position: absolute; border: 3px solid ${data.aiClass === 'old' ? '#ec4899' : '#8b5cf6'}; 
+                                left: ${Math.max(0, (data.bbox.x - data.bbox.width/2) * 100)}%; 
+                                top: ${Math.max(0, (data.bbox.y - data.bbox.height/2) * 100)}%; 
+                                width: ${data.bbox.width * 100}%; 
+                                height: ${data.bbox.height * 100}%;"></div>` : ''}
+                            <span class="image-box-label">Original with BBox</span>
+                        </div>
+                        <div class="image-box plate-crop" style="position: relative; background: var(--bg-hover);">
+                            <img src="${data.cropUrl || data.imageUrl}" alt="Cropped plate"
+                                 style="width: 100%; height: 100%; object-fit: contain;"
+                                 onerror="this.style.display='none'; this.parentElement.innerHTML='<div style=\\'color: var(--text-tertiary); padding: 10px; font-size: 0.8rem;\\'>Plate crop not available</div>';">
+                            <span class="image-box-label">Cropped Plate</span>
+                        </div>
+                    </div>
+                    <div class="ai-prediction">
+                        <div class="ai-label">AI Prediction</div>
+                        <div class="ai-result ${data.aiClass}">${data.aiClass === 'old' ? 'plate_old' : 'plate_new'}</div>
+                        <div class="ai-confidence">${(data.aiConf * 100).toFixed(1)}% confidence</div>
+                        <div class="ai-match ${data.mismatch ? 'mismatch' : 'correct'}">
+                            ${data.mismatch ? '⚠️ Mismatch with label' : '✓ Matches label'}
+                        </div>
+                    </div>
+                </div>
+                
+                <h3 style="margin-bottom: var(--space-4);">Recent Results</h3>
+                <div class="results-grid">
+                    ${state.results.slice(-6).map(r => `
+                        <div class="result-card ${r.mismatch ? 'mismatch' : 'correct'}">
+                            <div class="result-image">
+                                <img src="${r.imageUrl}" loading="lazy" 
+                                     style="width: 100%; height: 100%; object-fit: cover;"
+                                     onerror="this.style.display='none'; this.parentElement.style.background='var(--bg-hover)';">
+                                <span class="result-badge ${r.mismatch ? 'mismatch' : 'correct'}">
+                                    ${r.mismatch ? 'Fix' : 'OK'}
+                                </span>
+                            </div>
+                            <div class="result-info">
+                                <div class="result-label">Label: ${r.labelClass}</div>
+                                <div class="result-ai">AI: ${r.aiClass} (${(r.aiConf*100).toFixed(0)}%)</div>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+            
+            els.previewPanel.scrollTop = 0;
+        }
+
+        // Limit stored results to prevent memory issues
+        const MAX_STORED_RESULTS = 1000; // Keep last 1000 results max
+        const MAX_MATCH_SAMPLES = 100;   // Only keep 100 matches, all mismatches
+        
+        function addResult(data) {
+            // Only store mismatches + limited samples of matches during processing
+            if (data.mismatch) {
+                state.results.push(data);
+            } else if (state.results.filter(r => !r.mismatch).length < MAX_MATCH_SAMPLES) {
+                state.results.push(data);
+            }
+            
+            // If array gets too large, trim it (keep all mismatches, trim oldest matches)
+            if (state.results.length > MAX_STORED_RESULTS) {
+                const mismatches = state.results.filter(r => r.mismatch);
+                const matches = state.results.filter(r => !r.mismatch).slice(-50); // Keep last 50 matches
+                state.results = [...matches, ...mismatches];
+            }
+            
+            updateStats();
+            log(`Processed ${data.filename}: ${data.mismatch ? 'MISMATCH' : 'match'}`, data.mismatch ? 'warning' : 'success');
+        }
+
+        function updateStats() {
+            const total = state.results.length;
+            const correct = state.results.filter(r => !r.mismatch).length;
+            const mismatches = state.results.filter(r => r.mismatch).length;
+            const accuracy = total > 0 ? (correct / total) * 100 : 0;
+
+            document.getElementById('totalPlates').textContent = total;
+            document.getElementById('correctLabels').textContent = correct;
+            document.getElementById('mislabeled').textContent = mismatches;
+            document.getElementById('aiAccuracy').textContent = accuracy.toFixed(1) + '%';
+
+            // Update confusion matrix
+            const oo = state.results.filter(r => r.labelClass === 'old' && r.aiClass === 'old').length;
+            const on = state.results.filter(r => r.labelClass === 'old' && r.aiClass === 'new').length;
+            const no = state.results.filter(r => r.labelClass === 'new' && r.aiClass === 'old').length;
+            const nn = state.results.filter(r => r.labelClass === 'new' && r.aiClass === 'new').length;
+
+            document.getElementById('matrixOO').textContent = oo;
+            document.getElementById('matrixON').textContent = on;
+            document.getElementById('matrixNO').textContent = no;
+            document.getElementById('matrixNN').textContent = nn;
+            
+            document.getElementById('matrixOO').className = 'matrix-cell ' + (oo > on ? 'high' : 'low');
+            document.getElementById('matrixNN').className = 'matrix-cell ' + (nn > no ? 'high' : 'low');
+        }
+
+        function showFinalResults(data) {
+            els.previewPanel.innerHTML = `
+                <div class="processing-card">
+                    <div class="processing-header">
+                        <span class="processing-title">✅ Analysis Complete</span>
+                    </div>
+                    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-4); margin: var(--space-6) 0;">
+                        <div style="text-align: center; padding: var(--space-4); background: var(--bg-surface); border-radius: var(--radius-lg);">
+                            <div style="font-size: 2rem; font-weight: 700; color: var(--text-primary);">${data.total}</div>
+                            <div style="font-size: 0.875rem; color: var(--text-tertiary);">Total Plates</div>
+                        </div>
+                        <div style="text-align: center; padding: var(--space-4); background: var(--success-light); border-radius: var(--radius-lg);">
+                            <div style="font-size: 2rem; font-weight: 700; color: var(--success);">${data.correct}</div>
+                            <div style="font-size: 0.875rem; color: var(--success);">Correct Labels</div>
+                        </div>
+                        <div style="text-align: center; padding: var(--space-4); background: var(--warning-light); border-radius: var(--radius-lg);">
+                            <div style="font-size: 2rem; font-weight: 700; color: var(--warning);">${data.mismatches}</div>
+                            <div style="font-size: 0.875rem; color: var(--warning);">Need Correction</div>
+                        </div>
+                        <div style="text-align: center; padding: var(--space-4); background: var(--bg-surface); border-radius: var(--radius-lg);">
+                            <div style="font-size: 2rem; font-weight: 700; color: var(--ai-confidence);">${data.accuracy.toFixed(1)}%</div>
+                            <div style="font-size: 0.875rem; color: var(--text-tertiary);">AI Accuracy</div>
+                        </div>
+                    </div>
+                    <p style="color: var(--text-secondary); text-align: center;">
+                        ${data.mismatches > 0 
+                            ? `Found ${data.mismatches} plates that need label correction. Click "Apply Corrections" to fix them.` 
+                            : 'All plate labels are correct! No corrections needed.'}
+                    </p>
+                </div>
+                
+                <h3 style="margin: var(--space-6) 0 var(--space-4);">
+                    Results (${state.results.length} shown 
+                    ${data.mismatches > state.results.filter(r => r.mismatch).length ? 
+                        `| ${data.mismatches} total mismatches` : ''})
+                </h3>
+                <div class="results-grid">
+                    ${state.results.slice(0, 200).map(r => `
+                        <div class="result-card ${r.mismatch ? 'mismatch' : 'correct'}">
+                            <div class="result-image">
+                                <img src="${r.cropUrl}" loading="lazy">
+                                <span class="result-badge ${r.mismatch ? 'mismatch' : 'correct'}">
+                                    ${r.mismatch ? 'Fix' : 'OK'}
+                                </span>
+                            </div>
+                            <div class="result-info">
+                                <div class="result-label">Label: ${r.labelClass}</div>
+                                <div class="result-ai">AI: ${r.aiClass} (${(r.aiConf*100).toFixed(0)}%)</div>
+                            </div>
+                        </div>
+                    `).join('')}
+                    ${state.results.length > 200 ? `
+                        <div style="grid-column: 1 / -1; text-align: center; padding: var(--space-8); color: var(--text-tertiary);">
+                            + ${state.results.length - 200} more results not shown to prevent browser freeze
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+        }
+
+        // Apply corrections
+        els.applyBtn.addEventListener('click', async () => {
+            const mismatches = state.results.filter(r => r.mismatch);
+            if (mismatches.length === 0) return;
+
+            if (!confirm(`Apply corrections to ${mismatches.length} plates?`)) return;
+
+            showLoading('Applying corrections...', 'Updating label files');
+
+            try {
+                const resp = await fetch('/api/auto-fix-apply', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ corrections: mismatches })
+                });
+
+                const data = await resp.json();
+                
+                if (data.success) {
+                    alert(`Successfully updated ${data.updated} label files!`);
+                    els.applyBtn.disabled = true;
+                    log('Corrections applied successfully', 'success');
+                } else {
+                    throw new Error(data.error);
+                }
+            } catch (e) {
+                alert('Error: ' + e.message);
+            } finally {
+                hideLoading();
+            }
+        });
+
+        // Utilities
+        function updateStatus(status, text) {
+            els.statusIndicator.className = 'status-indicator ' + status;
+            els.statusText.textContent = text;
+        }
+
+        function showLoading(text, subtext) {
+            document.getElementById('loadingText').textContent = text;
+            document.getElementById('loadingSubtext').textContent = subtext;
+            els.loadingOverlay.classList.add('active');
+        }
+
+        function hideLoading() {
+            els.loadingOverlay.classList.remove('active');
+        }
+
+        function log(message, level = 'info') {
+            const line = document.createElement('div');
+            line.className = 'log-line ' + level;
+            line.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            els.activityLog.insertBefore(line, els.activityLog.firstChild);
+            if (els.activityLog.children.length > 50) {
+                els.activityLog.removeChild(els.activityLog.lastChild);
+            }
+        }
+    </script>
+</body>
+</html>

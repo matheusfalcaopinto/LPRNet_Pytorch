@@ -1,0 +1,2526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YOLO Dataset Visualizer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            /* Primary Colors */
+            --primary-50: #eff6ff;
+            --primary-100: #dbeafe;
+            --primary-200: #bfdbfe;
+            --primary-300: #93c5fd;
+            --primary-400: #60a5fa;
+            --primary-500: #3b82f6;
+            --primary-600: #2563eb;
+            --primary-700: #1d4ed8;
+            --primary-800: #1e40af;
+            --primary-900: #1e3a8a;
+            
+            /* Semantic Colors */
+            --accent: #6366f1;
+            --accent-hover: #818cf8;
+            --accent-light: rgba(99, 102, 241, 0.15);
+            --success: #10b981;
+            --success-light: rgba(16, 185, 129, 0.15);
+            --warning: #f59e0b;
+            --warning-light: rgba(245, 158, 11, 0.15);
+            --danger: #ef4444;
+            --danger-light: rgba(239, 68, 68, 0.15);
+            
+            /* Dark Theme Backgrounds */
+            --bg-base: #0f1115;
+            --bg-elevated: #181a20;
+            --bg-surface: #1f2128;
+            --bg-card: #252830;
+            --bg-hover: #2a2d36;
+            --bg-active: #323642;
+            
+            /* Borders */
+            --border-subtle: rgba(255, 255, 255, 0.06);
+            --border-default: rgba(255, 255, 255, 0.1);
+            --border-strong: rgba(255, 255, 255, 0.15);
+            
+            /* Text */
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --text-tertiary: #64748b;
+            --text-muted: #475569;
+            
+            /* Shadows */
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4), 0 2px 4px -2px rgba(0, 0, 0, 0.3);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5), 0 4px 6px -4px rgba(0, 0, 0, 0.4);
+            --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.6), 0 8px 10px -6px rgba(0, 0, 0, 0.4);
+            --shadow-glow: 0 0 20px rgba(99, 102, 241, 0.3);
+            
+            /* Spacing Scale */
+            --space-1: 0.25rem;
+            --space-2: 0.5rem;
+            --space-3: 0.75rem;
+            --space-4: 1rem;
+            --space-5: 1.25rem;
+            --space-6: 1.5rem;
+            --space-8: 2rem;
+            --space-10: 2.5rem;
+            --space-12: 3rem;
+            
+            /* Border Radius */
+            --radius-sm: 6px;
+            --radius-md: 8px;
+            --radius-lg: 12px;
+            --radius-xl: 16px;
+            --radius-full: 9999px;
+            
+            /* Transitions */
+            --transition-fast: 150ms ease;
+            --transition-base: 250ms ease;
+            --transition-slow: 350ms ease;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-base);
+            color: var(--text-primary);
+            height: 100vh;
+            overflow: hidden;
+            font-size: 14px;
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg-elevated);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--bg-hover);
+            border-radius: var(--radius-full);
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--text-tertiary);
+        }
+
+        /* App Layout */
+        .app {
+            display: flex;
+            height: 100vh;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 280px;
+            background: var(--bg-elevated);
+            border-right: 1px solid var(--border-default);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+            overflow: hidden;
+        }
+
+        .sidebar-header {
+            padding: var(--space-6);
+            border-bottom: 1px solid var(--border-subtle);
+            background: linear-gradient(180deg, var(--bg-surface) 0%, var(--bg-elevated) 100%);
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: var(--space-3);
+        }
+
+        .logo-icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, var(--accent) 0%, var(--primary-600) 100%);
+            border-radius: var(--radius-lg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            box-shadow: var(--shadow-md), 0 0 20px rgba(99, 102, 241, 0.4);
+        }
+
+        .logo-text h1 {
+            font-size: 1.125rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            letter-spacing: -0.02em;
+        }
+
+        .logo-text p {
+            font-size: 0.75rem;
+            color: var(--text-tertiary);
+            font-weight: 500;
+            margin-top: 2px;
+        }
+
+        /* Stats Card */
+        .stats-card {
+            margin: var(--space-5);
+            padding: var(--space-5);
+            background: var(--bg-card);
+            border: 1px solid var(--border-default);
+            border-radius: var(--radius-xl);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: var(--space-4);
+        }
+
+        .stat-item {
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-1);
+        }
+
+        .stat-label {
+            font-size: 0.6875rem;
+            font-weight: 600;
+            color: var(--text-tertiary);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .stat-value {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .stat-value.accent { color: var(--accent); }
+        .stat-value.success { color: var(--success); }
+        .stat-value.warning { color: var(--warning); }
+
+        /* Search Box */
+        .search-box {
+            padding: 0 var(--space-5) var(--space-4);
+        }
+
+        .search-input-wrapper {
+            position: relative;
+        }
+
+        .search-input-wrapper::before {
+            content: "🔍";
+            position: absolute;
+            left: var(--space-3);
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 14px;
+            opacity: 0.6;
+        }
+
+        .search-box input {
+            width: 100%;
+            padding: var(--space-3) var(--space-3) var(--space-3) 2.5rem;
+            border: 1px solid var(--border-default);
+            background: var(--bg-card);
+            color: var(--text-primary);
+            border-radius: var(--radius-lg);
+            font-size: 0.875rem;
+            transition: all var(--transition-fast);
+        }
+
+        .search-box input:hover {
+            border-color: var(--border-strong);
+        }
+
+        .search-box input:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-light);
+        }
+
+        .search-box input::placeholder {
+            color: var(--text-tertiary);
+        }
+
+        /* Split Selector */
+        .split-selector {
+            display: flex;
+            gap: var(--space-2);
+            padding: 0 var(--space-5) var(--space-5);
+        }
+
+        .split-btn {
+            flex: 1;
+            padding: var(--space-3) var(--space-4);
+            border: 1px solid var(--border-default);
+            background: var(--bg-card);
+            color: var(--text-secondary);
+            cursor: pointer;
+            border-radius: var(--radius-md);
+            font-size: 0.8125rem;
+            font-weight: 600;
+            transition: all var(--transition-fast);
+        }
+
+        .split-btn:hover {
+            background: var(--bg-hover);
+            color: var(--text-primary);
+            border-color: var(--border-strong);
+        }
+
+        .split-btn.active {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: white;
+            box-shadow: var(--shadow-md), 0 0 15px rgba(99, 102, 241, 0.4);
+        }
+
+        /* Filters Section */
+        .filters {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0 var(--space-5) var(--space-5);
+        }
+
+        .filter-section {
+            margin-bottom: var(--space-6);
+        }
+
+        .filter-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: var(--space-3);
+        }
+
+        .filter-title {
+            font-size: 0.6875rem;
+            font-weight: 700;
+            color: var(--text-tertiary);
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+
+        .filter-actions {
+            display: flex;
+            gap: var(--space-2);
+        }
+
+        .filter-action-btn {
+            font-size: 0.6875rem;
+            padding: 4px 10px;
+            border: none;
+            background: var(--bg-card);
+            color: var(--text-secondary);
+            cursor: pointer;
+            border-radius: var(--radius-sm);
+            font-weight: 600;
+            transition: all var(--transition-fast);
+            border: 1px solid var(--border-default);
+        }
+
+        .filter-action-btn:hover {
+            background: var(--accent);
+            color: white;
+            border-color: var(--accent);
+        }
+
+        /* Class Items */
+        .class-list {
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-1);
+        }
+
+        .class-item {
+            display: flex;
+            align-items: center;
+            padding: var(--space-3);
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            transition: all var(--transition-fast);
+            border: 1px solid transparent;
+        }
+
+        .class-item:hover {
+            background: var(--bg-hover);
+            border-color: var(--border-subtle);
+        }
+
+        .class-checkbox {
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border: 2px solid var(--border-strong);
+            border-radius: var(--radius-sm);
+            margin-right: var(--space-3);
+            cursor: pointer;
+            position: relative;
+            transition: all var(--transition-fast);
+        }
+
+        .class-checkbox:checked {
+            background: var(--accent);
+            border-color: var(--accent);
+        }
+
+        .class-checkbox:checked::after {
+            content: "✓";
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+        .class-color {
+            width: 10px;
+            height: 10px;
+            border-radius: var(--radius-full);
+            margin-right: var(--space-3);
+            box-shadow: 0 0 0 2px var(--bg-elevated), 0 0 0 3px currentColor;
+        }
+
+        .class-name {
+            flex: 1;
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+        }
+
+        .class-item:hover .class-name {
+            color: var(--text-primary);
+        }
+
+        .class-count {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-tertiary);
+            background: var(--bg-hover);
+            padding: 2px 8px;
+            border-radius: var(--radius-full);
+        }
+
+        /* Opacity Control */
+        .opacity-control {
+            padding: var(--space-4);
+            background: var(--bg-card);
+            border: 1px solid var(--border-default);
+            border-radius: var(--radius-lg);
+        }
+
+        .opacity-control label {
+            display: block;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-tertiary);
+            margin-bottom: var(--space-3);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: var(--space-3);
+        }
+
+        .opacity-control input[type="range"] {
+            flex: 1;
+            height: 6px;
+            -webkit-appearance: none;
+            background: var(--bg-hover);
+            border-radius: var(--radius-full);
+            outline: none;
+        }
+
+        .opacity-control input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            background: var(--accent);
+            border-radius: var(--radius-full);
+            cursor: pointer;
+            box-shadow: var(--shadow-md);
+            transition: transform var(--transition-fast);
+        }
+
+        .opacity-control input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.1);
+        }
+
+        .opacity-value {
+            font-size: 0.8125rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            min-width: 35px;
+            text-align: right;
+        }
+
+        /* Main Content */
+        .main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            background: var(--bg-base);
+        }
+
+        /* Toolbar */
+        .toolbar {
+            padding: var(--space-4) var(--space-6);
+            background: var(--bg-elevated);
+            border-bottom: 1px solid var(--border-default);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: var(--space-4);
+        }
+
+        .toolbar-left {
+            display: flex;
+            align-items: center;
+            gap: var(--space-4);
+        }
+
+        .toolbar-right {
+            display: flex;
+            align-items: center;
+            gap: var(--space-3);
+        }
+
+        .showing-count {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .showing-count strong {
+            color: var(--text-primary);
+            font-weight: 700;
+        }
+
+        /* Buttons */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: var(--space-2);
+            padding: var(--space-2) var(--space-4);
+            border: 1px solid var(--border-default);
+            background: var(--bg-card);
+            color: var(--text-secondary);
+            cursor: pointer;
+            border-radius: var(--radius-md);
+            font-size: 0.8125rem;
+            font-weight: 600;
+            transition: all var(--transition-fast);
+        }
+
+        .btn:hover {
+            background: var(--bg-hover);
+            color: var(--text-primary);
+            border-color: var(--border-strong);
+            transform: translateY(-1px);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn-primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: var(--accent-hover);
+            border-color: var(--accent-hover);
+            box-shadow: var(--shadow-md), 0 0 15px rgba(99, 102, 241, 0.4);
+        }
+
+        .btn-icon {
+            padding: var(--space-2);
+        }
+
+        /* Quick Filters */
+        .filters-bar {
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-3);
+            padding: var(--space-4) var(--space-6);
+            background: var(--bg-elevated);
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        .quick-filters {
+            display: flex;
+            gap: var(--space-2);
+            flex-wrap: wrap;
+        }
+
+        .quick-filter-tag {
+            padding: var(--space-2) var(--space-4);
+            background: var(--bg-card);
+            border: 1px solid var(--border-default);
+            border-radius: var(--radius-full);
+            font-size: 0.8125rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all var(--transition-fast);
+        }
+
+        .quick-filter-tag:hover {
+            background: var(--bg-hover);
+            border-color: var(--border-strong);
+            color: var(--text-primary);
+        }
+
+        .quick-filter-tag.active {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: white;
+            box-shadow: var(--shadow-md), 0 0 10px rgba(99, 102, 241, 0.3);
+        }
+
+        /* Active Filters */
+        .active-filters {
+            display: flex;
+            flex-wrap: wrap;
+            gap: var(--space-2);
+            min-height: 32px;
+        }
+
+        .active-filter-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: var(--space-2);
+            padding: var(--space-1) var(--space-3);
+            background: var(--warning-light);
+            border: 1px solid var(--warning);
+            border-radius: var(--radius-full);
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--warning);
+            animation: fadeIn var(--transition-base);
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .active-filter-tag .remove {
+            cursor: pointer;
+            width: 16px;
+            height: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: var(--radius-full);
+            transition: all var(--transition-fast);
+        }
+
+        .active-filter-tag .remove:hover {
+            background: var(--warning);
+            color: var(--bg-base);
+        }
+
+        .clear-all-filters {
+            padding: var(--space-1) var(--space-3);
+            border: 1px dashed var(--border-strong);
+            background: transparent;
+            color: var(--text-tertiary);
+            cursor: pointer;
+            border-radius: var(--radius-full);
+            font-size: 0.75rem;
+            font-weight: 600;
+            transition: all var(--transition-fast);
+        }
+
+        .clear-all-filters:hover {
+            border-color: var(--danger);
+            color: var(--danger);
+            background: var(--danger-light);
+        }
+
+        /* Gallery */
+        .gallery-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: var(--space-6);
+            background: var(--bg-base);
+        }
+
+        .gallery {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            gap: var(--space-4);
+        }
+
+        .gallery-item {
+            aspect-ratio: 1;
+            background: var(--bg-elevated);
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+            cursor: pointer;
+            position: relative;
+            border: 2px solid transparent;
+            transition: all var(--transition-base);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .gallery-item:hover {
+            border-color: var(--accent);
+            transform: translateY(-4px) scale(1.02);
+            box-shadow: var(--shadow-xl), var(--shadow-glow);
+        }
+
+        .gallery-item.selected {
+            border-color: var(--accent);
+            box-shadow: var(--shadow-glow);
+        }
+
+        .gallery-item.has-issue {
+            border-color: var(--warning);
+        }
+
+        .gallery-item.has-issue:hover {
+            box-shadow: var(--shadow-xl), 0 0 20px rgba(245, 158, 11, 0.3);
+        }
+
+        .gallery-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform var(--transition-slow);
+        }
+
+        .gallery-item:hover img {
+            transform: scale(1.05);
+        }
+
+        .gallery-item-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding: var(--space-4) var(--space-3) var(--space-3);
+            background: linear-gradient(transparent, rgba(15, 17, 21, 0.95));
+            transform: translateY(10px);
+            opacity: 0;
+            transition: all var(--transition-base);
+        }
+
+        .gallery-item:hover .gallery-item-overlay {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .gallery-item-name {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            color: var(--text-primary);
+            font-size: 0.8125rem;
+            font-weight: 600;
+        }
+
+        .gallery-item-stats {
+            color: var(--text-tertiary);
+            font-size: 0.75rem;
+            margin-top: var(--space-1);
+            display: flex;
+            align-items: center;
+            gap: var(--space-2);
+        }
+
+        .issue-indicator {
+            color: var(--warning);
+            font-weight: 700;
+        }
+
+        /* Empty State */
+        .empty-state {
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100%;
+            color: var(--text-tertiary);
+            padding: var(--space-12);
+        }
+
+        .empty-state.active {
+            display: flex;
+        }
+
+        .empty-state-icon {
+            font-size: 5rem;
+            margin-bottom: var(--space-6);
+            opacity: 0.5;
+        }
+
+        .empty-state h3 {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            margin-bottom: var(--space-2);
+        }
+
+        .empty-state p {
+            font-size: 0.9375rem;
+        }
+
+        /* Detail View */
+        .detail-view {
+            flex: 1;
+            display: none;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .detail-view.active {
+            display: flex;
+        }
+
+        .detail-toolbar {
+            padding: var(--space-4) var(--space-6);
+            background: var(--bg-elevated);
+            border-bottom: 1px solid var(--border-default);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+        }
+
+        .detail-nav {
+            display: flex;
+            gap: var(--space-3);
+        }
+
+        .detail-content {
+            flex: 1;
+            display: flex;
+            flex-direction: row;
+            overflow: hidden;
+        }
+
+        .detail-image-container {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: var(--space-6);
+            overflow: auto;
+            background: linear-gradient(135deg, #0a0c10 0%, var(--bg-base) 100%);
+            position: relative;
+        }
+
+        .detail-canvas-wrapper {
+            position: relative;
+            display: inline-block;
+            border-radius: var(--radius-xl);
+            overflow: hidden;
+            box-shadow: var(--shadow-xl);
+        }
+
+        #detailCanvas {
+            max-width: 100%;
+            max-height: calc(100vh - 180px);
+            display: block;
+        }
+
+        .detail-info {
+            position: absolute;
+            top: var(--space-6);
+            left: var(--space-6);
+            background: var(--bg-elevated);
+            backdrop-filter: blur(10px);
+            padding: var(--space-5);
+            border-radius: var(--radius-lg);
+            min-width: 220px;
+            border: 1px solid var(--border-default);
+            box-shadow: var(--shadow-xl);
+            z-index: 10;
+        }
+
+        .detail-info h4 {
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: var(--accent);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: var(--space-4);
+        }
+
+        .detail-info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: var(--space-2) 0;
+            font-size: 0.8125rem;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        .detail-info-row:last-child {
+            border-bottom: none;
+        }
+
+        .detail-info-row span:first-child {
+            color: var(--text-tertiary);
+        }
+
+        .detail-info-row span:last-child {
+            color: var(--text-primary);
+            font-weight: 600;
+        }
+
+        .detail-sidebar {
+            width: 400px;
+            min-width: 400px;
+            background: var(--bg-elevated);
+            border-left: 1px solid var(--border-default);
+            overflow-y: auto;
+            flex-shrink: 0;
+        }
+
+        .detail-sidebar-section {
+            padding: var(--space-6);
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        .detail-sidebar-section:last-child {
+            border-bottom: none;
+        }
+
+        .detail-sidebar h3 {
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: var(--text-tertiary);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: var(--space-4);
+            display: flex;
+            align-items: center;
+            gap: var(--space-2);
+        }
+
+        .detail-sidebar h3 .icon {
+            font-size: 1rem;
+        }
+
+        /* Annotation Cards */
+        .annotation-list {
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-3);
+        }
+
+        .annotation-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-default);
+            border-radius: var(--radius-lg);
+            padding: var(--space-4);
+            position: relative;
+            overflow: hidden;
+            transition: all var(--transition-fast);
+        }
+
+        .annotation-card:hover {
+            border-color: var(--border-strong);
+            transform: translateX(4px);
+        }
+
+        .annotation-card::before {
+            content: "";
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            background: currentColor;
+        }
+
+        .annotation-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: var(--space-3);
+        }
+
+        .annotation-class {
+            font-weight: 700;
+            font-size: 0.9375rem;
+            display: flex;
+            align-items: center;
+            gap: var(--space-2);
+        }
+
+        .annotation-class::before {
+            content: "";
+            width: 8px;
+            height: 8px;
+            border-radius: var(--radius-full);
+            background: currentColor;
+        }
+
+        .annotation-id {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-tertiary);
+            background: var(--bg-hover);
+            padding: 2px 8px;
+            border-radius: var(--radius-full);
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .annotation-bbox {
+            font-size: 0.8125rem;
+            color: var(--text-secondary);
+            font-family: 'JetBrains Mono', monospace;
+            background: var(--bg-base);
+            padding: var(--space-3);
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border-subtle);
+        }
+
+        .annotation-bbox-row {
+            display: flex;
+            gap: var(--space-4);
+        }
+
+        .annotation-bbox-row span {
+            color: var(--text-tertiary);
+        }
+
+        .annotation-bbox-row strong {
+            color: var(--text-primary);
+            font-weight: 600;
+        }
+
+        .annotation-issue {
+            margin-top: var(--space-3);
+            padding: var(--space-3);
+            background: var(--warning-light);
+            border: 1px solid var(--warning);
+            border-radius: var(--radius-md);
+            font-size: 0.8125rem;
+            font-weight: 600;
+            color: var(--warning);
+            display: flex;
+            align-items: center;
+            gap: var(--space-2);
+        }
+
+        /* Metadata Table */
+        .meta-table {
+            background: var(--bg-card);
+            border: 1px solid var(--border-default);
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+        }
+
+        .meta-row {
+            display: flex;
+            justify-content: space-between;
+            padding: var(--space-3) var(--space-4);
+            font-size: 0.875rem;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        .meta-row:last-child {
+            border-bottom: none;
+        }
+
+        .meta-row span:first-child {
+            color: var(--text-tertiary);
+        }
+
+        .meta-row span:last-child {
+            color: var(--text-primary);
+            font-weight: 600;
+        }
+
+        .meta-row.class-stat span:first-child {
+            display: flex;
+            align-items: center;
+            gap: var(--space-2);
+        }
+
+        .meta-row.class-stat .color-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: var(--radius-full);
+        }
+
+        /* Loading Overlay */
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: var(--bg-base);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            gap: var(--space-6);
+        }
+
+        .loading-overlay.hidden {
+            display: none;
+        }
+
+        .spinner {
+            width: 56px;
+            height: 56px;
+            border: 3px solid var(--border-default);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            font-size: 1.125rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .loading-progress {
+            font-size: 0.875rem;
+            color: var(--accent);
+            font-weight: 500;
+        }
+
+        /* Keyboard Shortcuts */
+        .shortcuts-help {
+            position: fixed;
+            bottom: var(--space-6);
+            right: var(--space-6);
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-default);
+            border-radius: var(--radius-xl);
+            padding: var(--space-6);
+            font-size: 0.8125rem;
+            width: 280px;
+            display: none;
+            z-index: 100;
+            box-shadow: var(--shadow-xl);
+        }
+
+        .shortcuts-help.active {
+            display: block;
+            animation: slideIn var(--transition-base);
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .shortcuts-help h4 {
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: var(--accent);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: var(--space-4);
+        }
+
+        .shortcut-item {
+            display: flex;
+            justify-content: space-between;
+            padding: var(--space-2) 0;
+            color: var(--text-secondary);
+        }
+
+        .shortcut-key {
+            background: var(--bg-card);
+            border: 1px solid var(--border-default);
+            padding: 2px 8px;
+            border-radius: var(--radius-md);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        /* Issues Panel */
+        .issues-panel-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(4px);
+            z-index: 150;
+        }
+
+        .issues-panel-overlay.active {
+            display: block;
+        }
+
+        .issues-panel {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-default);
+            border-radius: var(--radius-xl);
+            padding: var(--space-8);
+            width: 90%;
+            max-width: 520px;
+            max-height: 85vh;
+            overflow-y: auto;
+            z-index: 200;
+            box-shadow: var(--shadow-xl);
+        }
+
+        .issues-panel.active {
+            display: block;
+            animation: scaleIn var(--transition-base);
+        }
+
+        @keyframes scaleIn {
+            from { opacity: 0; transform: translate(-50%, -50%) scale(0.95); }
+            to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        }
+
+        .issues-panel h3 {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: var(--space-2);
+            display: flex;
+            align-items: center;
+            gap: var(--space-3);
+        }
+
+        .issues-panel > p {
+            color: var(--text-tertiary);
+            font-size: 0.875rem;
+            margin-bottom: var(--space-6);
+        }
+
+        .issue-filter-actions {
+            display: flex;
+            gap: var(--space-3);
+            margin-bottom: var(--space-6);
+            padding-bottom: var(--space-6);
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        .issue-filter-btn {
+            flex: 1;
+            padding: var(--space-3);
+            border: 1px solid var(--border-default);
+            background: var(--bg-card);
+            color: var(--text-secondary);
+            cursor: pointer;
+            border-radius: var(--radius-md);
+            font-size: 0.8125rem;
+            font-weight: 600;
+            transition: all var(--transition-fast);
+        }
+
+        .issue-filter-btn:hover {
+            background: var(--bg-hover);
+            color: var(--text-primary);
+            border-color: var(--border-strong);
+        }
+
+        .issue-type-item {
+            display: flex;
+            align-items: center;
+            padding: var(--space-4);
+            margin-bottom: var(--space-2);
+            background: var(--bg-card);
+            border: 1px solid var(--border-default);
+            border-radius: var(--radius-lg);
+            transition: all var(--transition-fast);
+        }
+
+        .issue-type-item:hover {
+            border-color: var(--border-strong);
+            background: var(--bg-hover);
+        }
+
+        .issue-type-item input[type="checkbox"] {
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border: 2px solid var(--border-strong);
+            border-radius: var(--radius-sm);
+            margin-right: var(--space-4);
+            cursor: pointer;
+            position: relative;
+            transition: all var(--transition-fast);
+        }
+
+        .issue-type-item input[type="checkbox"]:checked {
+            background: var(--warning);
+            border-color: var(--warning);
+        }
+
+        .issue-type-item input[type="checkbox"]:checked::after {
+            content: "✓";
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: var(--bg-base);
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .issue-type-item label {
+            flex: 1;
+            cursor: pointer;
+            font-weight: 500;
+            color: var(--text-secondary);
+        }
+
+        .issue-type-item:hover label {
+            color: var(--text-primary);
+        }
+
+        .issue-count {
+            margin-left: auto;
+            background: var(--warning-light);
+            color: var(--warning);
+            padding: var(--space-1) var(--space-3);
+            border-radius: var(--radius-full);
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+
+        /* Error Message */
+        .error-message {
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100%;
+            padding: var(--space-12);
+            text-align: center;
+        }
+
+        .error-message.active {
+            display: flex;
+        }
+
+        .error-message h3 {
+            color: var(--danger);
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: var(--space-4);
+        }
+
+        .error-message p {
+            color: var(--text-secondary);
+            margin-bottom: var(--space-6);
+            font-size: 0.9375rem;
+        }
+
+        .error-message code {
+            background: var(--bg-card);
+            padding: var(--space-3) var(--space-4);
+            border-radius: var(--radius-md);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.875rem;
+            color: var(--accent);
+            border: 1px solid var(--border-default);
+        }
+
+        /* Responsive */
+        @media (max-width: 1200px) {
+            .sidebar {
+                width: 260px;
+            }
+            .detail-sidebar {
+                width: 350px;
+                min-width: 350px;
+            }
+        }
+
+        @media (max-width: 900px) {
+            .detail-content {
+                flex-direction: column;
+            }
+            .detail-sidebar {
+                width: 100%;
+                min-width: auto;
+                border-left: none;
+                border-top: 1px solid var(--border-default);
+                max-height: 40vh;
+            }
+            .gallery {
+                grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            }
+        }
+
+        @media (max-width: 700px) {
+            .sidebar {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">
+                    <div class="logo-icon">🔍</div>
+                    <div class="logo-text">
+                        <h1>YOLO Visualizer</h1>
+                        <p>Dataset Validation Tool</p>
+                    </div>
+                </div>
+                <div style="margin-top: var(--space-4); display: flex; flex-direction: column; gap: var(--space-2);">
+                    <a href="/inference.html" class="btn" style="width: 100%; justify-content: center;">
+                        <span>🎯</span> Run Inference
+                    </a>
+                    <a href="/video-extractor.html" class="btn" style="width: 100%; justify-content: center;">
+                        <span>🎬</span> Video Extractor
+                    </a>
+                    <a href="/auto-labeler.html" class="btn" style="width: 100%; justify-content: center;">
+                        <span>🏷️</span> Auto Labeler
+                    </a>
+                    <a href="/model-benchmark.html" class="btn" style="width: 100%; justify-content: center;">
+                        <span>📊</span> Model Benchmark
+                    </a>
+                    <a href="/label-fixer.html" class="btn" style="width: 100%; justify-content: center;">
+                        <span>🔧</span> Label Fixer
+                    </a>
+                    <a href="/auto-fix.html" class="btn" style="width: 100%; justify-content: center;">
+                        <span>🤖</span> AI Auto-Fix
+                    </a>
+                </div>
+            </div>
+
+            <div class="stats-card" style="padding: var(--space-4);">
+                <label style="font-size: 0.6875rem; font-weight: 600; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.05em; display: block; margin-bottom: var(--space-2);">Active Dataset</label>
+                <select id="datasetSelector" style="width: 100%; padding: var(--space-3); background: var(--bg-surface); border: 1px solid var(--border-default); color: var(--text-primary); border-radius: var(--radius-md); font-size: 0.8125rem; font-weight: 600; cursor: pointer;">
+                    <option value="">Loading...</option>
+                </select>
+                <div style="margin-top: var(--space-3);">
+                    <label style="font-size: 0.6875rem; font-weight: 600; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.05em; display: block; margin-bottom: var(--space-2);">Set Dataset Path</label>
+                    <div style="display: flex; gap: var(--space-2);">
+                        <input id="datasetPathInput" type="text" placeholder="/path/to/dataset" style="flex: 1; padding: var(--space-2) var(--space-3); background: var(--bg-surface); border: 1px solid var(--border-default); color: var(--text-primary); border-radius: var(--radius-md); font-size: 0.8125rem; font-family: var(--font-mono, monospace);" />
+                        <button id="loadDatasetBtn" style="padding: var(--space-2) var(--space-3); background: var(--accent); color: #fff; border: none; border-radius: var(--radius-md); font-size: 0.75rem; font-weight: 600; cursor: pointer; white-space: nowrap;">Load</button>
+                    </div>
+                    <p id="datasetPathStatus" style="font-size: 0.6875rem; color: var(--text-tertiary); margin-top: var(--space-1);"></p>
+                </div>
+            </div>
+
+            <div class="stats-card">
+                <div class="stats-grid">
+                    <div class="stat-item">
+                        <span class="stat-label">Total Images</span>
+                        <span class="stat-value" id="totalImages">-</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Annotated</span>
+                        <span class="stat-value success" id="annotatedImages">-</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Objects</span>
+                        <span class="stat-value accent" id="totalObjects">-</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Issues</span>
+                        <span class="stat-value warning" id="totalIssues">-</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="search-box">
+                <div class="search-input-wrapper">
+                    <input type="text" id="searchInput" placeholder="Search by filename...">
+                </div>
+            </div>
+
+            <div class="split-selector">
+                <button class="split-btn active" data-split="train">Train</button>
+                <button class="split-btn" data-split="val">Val</button>
+                <button class="split-btn" data-split="all">All</button>
+            </div>
+
+            <div class="filters">
+                <div class="filter-section">
+                    <div class="filter-header">
+                        <span class="filter-title">Class Filters</span>
+                        <div class="filter-actions">
+                            <button class="filter-action-btn" id="selectAllClasses">All</button>
+                            <button class="filter-action-btn" id="deselectAllClasses">None</button>
+                        </div>
+                    </div>
+                    <div class="class-list" id="classList"></div>
+                </div>
+
+                <div class="filter-section">
+                    <div class="opacity-control">
+                        <label>Label Opacity</label>
+                        <div class="slider-container">
+                            <input type="range" id="labelOpacity" min="0" max="100" value="90">
+                            <span class="opacity-value" id="opacityValue">90%</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main">
+            <!-- Gallery View -->
+            <div class="gallery-container" id="galleryContainer">
+                <div class="toolbar">
+                    <div class="toolbar-left">
+                        <span class="showing-count" id="showingCount">Loading...</span>
+                    </div>
+                    <div class="toolbar-right">
+                        <button class="btn" id="refreshBtn">
+                            <span>🔄</span> Refresh
+                        </button>
+                        <button class="btn" id="issuesBtn">
+                            <span>⚠️</span> Issues
+                        </button>
+                        <button class="btn btn-primary" id="helpBtn">
+                            <span>⌨️</span> Shortcuts
+                        </button>
+                    </div>
+                </div>
+
+                <div class="filters-bar">
+                    <div class="quick-filters" id="quickFilters">
+                        <span class="quick-filter-tag active" data-filter="all">All Images</span>
+                        <span class="quick-filter-tag" data-filter="annotated">With Annotations</span>
+                        <span class="quick-filter-tag" data-filter="no-annotations">No Annotations</span>
+                        <span class="quick-filter-tag" data-filter="issues">With Issues</span>
+                    </div>
+                    <div class="active-filters" id="activeFilters"></div>
+                </div>
+
+                <div class="gallery" id="gallery"></div>
+
+                <div class="empty-state" id="emptyState">
+                    <div class="empty-state-icon">📁</div>
+                    <h3>No images found</h3>
+                    <p>Try adjusting your filters or search query</p>
+                </div>
+
+                <div class="error-message" id="errorMessage">
+                    <div class="empty-state-icon">⚠️</div>
+                    <h3>Failed to load dataset</h3>
+                    <p>Make sure the server is running:</p>
+                    <code id="errorDetails">python3 server.py</code>
+                </div>
+            </div>
+
+            <!-- Detail View -->
+            <div class="detail-view" id="detailView">
+                <div class="detail-toolbar">
+                    <div class="detail-nav">
+                        <button class="btn btn-primary" id="backToGallery">
+                            <span>←</span> Back to Gallery
+                        </button>
+                        <button class="btn" id="prevImage">
+                            <span>←</span> Previous
+                        </button>
+                        <button class="btn" id="nextImage">
+                            Next <span>→</span>
+                        </button>
+                    </div>
+                    <div class="toolbar-right">
+                        <button class="btn" id="toggleLabels">
+                            <span>🏷️</span> Toggle Labels
+                        </button>
+                        <button class="btn" id="toggleGrid">
+                            <span>⊞</span> Toggle Grid
+                        </button>
+                    </div>
+                </div>
+
+                <div class="detail-content">
+                    <div class="detail-image-container">
+                        <div class="detail-info" id="detailInfo">
+                            <h4>Image Info</h4>
+                            <div class="detail-info-row">
+                                <span>Filename</span>
+                                <span id="detailFilename">-</span>
+                            </div>
+                            <div class="detail-info-row">
+                                <span>Split</span>
+                                <span id="detailSplit">-</span>
+                            </div>
+                            <div class="detail-info-row">
+                                <span>Dimensions</span>
+                                <span id="detailDimensions">-</span>
+                            </div>
+                            <div class="detail-info-row">
+                                <span>Objects</span>
+                                <span id="detailObjects">-</span>
+                            </div>
+                        </div>
+                        <div class="detail-canvas-wrapper">
+                            <canvas id="detailCanvas"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="detail-sidebar" id="detailSidebar">
+                        <div class="detail-sidebar-section">
+                            <h3><span class="icon">📦</span> Annotations</h3>
+                            <div class="annotation-list" id="annotationsList"></div>
+                        </div>
+                        
+                        <div class="detail-sidebar-section">
+                            <h3><span class="icon">📊</span> Image Metadata</h3>
+                            <div class="meta-table" id="imageMeta"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="spinner"></div>
+        <div class="loading-text">Loading dataset...</div>
+        <div class="loading-progress" id="loadingProgress">Connecting to server...</div>
+    </div>
+
+    <!-- Issues Panel -->
+    <div class="issues-panel-overlay" id="issuesOverlay"></div>
+    <div class="issues-panel" id="issuesPanel">
+        <h3>⚠️ Filter by Issue Type</h3>
+        <p>Select issue types to filter images. Multiple types work as OR (any match).</p>
+        <div class="issue-filter-actions">
+            <button class="issue-filter-btn" id="selectAllIssues">Select All</button>
+            <button class="issue-filter-btn" id="selectNoneIssues">Select None</button>
+        </div>
+        <div id="issuesList"></div>
+        <button class="btn btn-primary" style="margin-top: var(--space-6); width: 100%;" id="closeIssues">
+            Close
+        </button>
+    </div>
+
+    <!-- Shortcuts Help -->
+    <div class="shortcuts-help" id="shortcutsHelp">
+        <h4>⌨️ Keyboard Shortcuts</h4>
+        <div class="shortcut-item">
+            <span>Previous Image</span>
+            <span class="shortcut-key">←</span>
+        </div>
+        <div class="shortcut-item">
+            <span>Next Image</span>
+            <span class="shortcut-key">→</span>
+        </div>
+        <div class="shortcut-item">
+            <span>Back to Gallery</span>
+            <span class="shortcut-key">Esc</span>
+        </div>
+        <div class="shortcut-item">
+            <span>Toggle Labels</span>
+            <span class="shortcut-key">L</span>
+        </div>
+        <div class="shortcut-item">
+            <span>Toggle Grid</span>
+            <span class="shortcut-key">G</span>
+        </div>
+        <div class="shortcut-item">
+            <span>Help</span>
+            <span class="shortcut-key">H</span>
+        </div>
+    </div>
+
+    <script>
+        // State
+        const state = {
+            images: [],
+            filteredImages: [],
+            currentSplit: 'train',
+            selectedClasses: new Set(),
+            classNames: [],
+            classColors: [],
+            selectedImage: null,
+            showLabels: true,
+            showGrid: false,
+            labelOpacity: 0.9,
+            searchQuery: '',
+            quickFilter: 'all',
+            issueFilters: new Set(),
+            isLoading: false
+        };
+
+        // Color palette for classes - modern vibrant colors
+        const COLOR_PALETTE = [
+            '#6366f1', '#ec4899', '#10b981', '#f59e0b', '#3b82f6',
+            '#8b5cf6', '#ef4444', '#14b8a6', '#f97316', '#64748b'
+        ];
+
+        // Issue detection rules
+        const ISSUE_RULES = [
+            { id: 'small_bbox', name: 'Very Small Bboxes (< 1% area)' },
+            { id: 'large_bbox', name: 'Very Large Bboxes (> 80% area)' },
+            { id: 'edge_bbox', name: 'Edge-touching Bboxes' },
+            { id: 'extreme_ratio', name: 'Extreme Aspect Ratios' }
+        ];
+
+        // DOM Elements
+        const elements = {
+            gallery: document.getElementById('gallery'),
+            galleryContainer: document.getElementById('galleryContainer'),
+            detailView: document.getElementById('detailView'),
+            detailCanvas: document.getElementById('detailCanvas'),
+            loadingOverlay: document.getElementById('loadingOverlay'),
+            loadingProgress: document.getElementById('loadingProgress'),
+            emptyState: document.getElementById('emptyState'),
+            classList: document.getElementById('classList'),
+            searchInput: document.getElementById('searchInput'),
+            shortcutsHelp: document.getElementById('shortcutsHelp'),
+            issuesPanel: document.getElementById('issuesPanel'),
+            issuesOverlay: document.getElementById('issuesOverlay'),
+            annotationsList: document.getElementById('annotationsList'),
+            imageMeta: document.getElementById('imageMeta'),
+            errorMessage: document.getElementById('errorMessage'),
+            errorDetails: document.getElementById('errorDetails'),
+            opacityValue: document.getElementById('opacityValue')
+        };
+
+        // Initialize
+        async function init() {
+            showLoading();
+            
+            try {
+                await loadManifest();
+                updateStats();
+                setupEventListeners();
+                filterImages();
+            } catch (error) {
+                console.error('Failed to initialize:', error);
+                showError(error.message);
+            } finally {
+                hideLoading();
+            }
+        }
+
+        // Load manifest from API
+        async function loadManifest() {
+            elements.loadingProgress.textContent = 'Fetching dataset manifest...';
+            
+            const response = await fetch('/api/manifest');
+            if (!response.ok) {
+                throw new Error(`Server returned ${response.status}: ${response.statusText}`);
+            }
+            
+            const manifest = await response.json();
+            
+            state.images = manifest.images || [];
+            
+            // Load class names from config
+            if (manifest.config && manifest.config.names) {
+                state.classNames = manifest.config.names;
+            } else {
+                const maxClassId = Math.max(...state.images.flatMap(img => 
+                    img.annotations.map(ann => ann.classId)
+                ), -1);
+                state.classNames = Array.from({ length: maxClassId + 1 }, (_, i) => `class_${i}`);
+            }
+            
+            // Generate colors
+            state.classColors = state.classNames.map((_, i) => 
+                COLOR_PALETTE[i % COLOR_PALETTE.length]
+            );
+            
+            // Select all classes by default
+            state.classNames.forEach((_, i) => state.selectedClasses.add(i));
+            
+            renderClassFilters();
+            
+            console.log(`Loaded ${state.images.length} images with ${state.classNames.length} classes`);
+        }
+
+        // Render class filters
+        function renderClassFilters() {
+            elements.classList.innerHTML = state.classNames.map((name, idx) => `
+                <div class="class-item" data-class="${idx}">
+                    <input type="checkbox" class="class-checkbox" 
+                           ${state.selectedClasses.has(idx) ? 'checked' : ''}>
+                    <div class="class-color" style="color: ${state.classColors[idx]}"></div>
+                    <span class="class-name">${name}</span>
+                    <span class="class-count">0</span>
+                </div>
+            `).join('');
+            
+            updateClassCounts();
+        }
+
+        // Update class counts
+        function updateClassCounts() {
+            const counts = {};
+            state.classNames.forEach((_, i) => counts[i] = 0);
+            
+            state.images.forEach(img => {
+                img.annotations.forEach(ann => {
+                    counts[ann.classId] = (counts[ann.classId] || 0) + 1;
+                });
+            });
+            
+            document.querySelectorAll('.class-item').forEach(item => {
+                const classId = parseInt(item.dataset.class);
+                item.querySelector('.class-count').textContent = (counts[classId] || 0).toLocaleString();
+            });
+        }
+
+        // Filter images based on current filters
+        function filterImages() {
+            state.filteredImages = state.images.filter(img => {
+                // Split filter
+                if (state.currentSplit !== 'all' && img.split !== state.currentSplit) {
+                    return false;
+                }
+                
+                // Search filter
+                if (state.searchQuery && !img.filename.toLowerCase().includes(state.searchQuery.toLowerCase())) {
+                    return false;
+                }
+                
+                // Quick filter
+                if (state.quickFilter === 'annotated' && !img.hasAnnotations) return false;
+                if (state.quickFilter === 'no-annotations' && img.hasAnnotations) return false;
+                if (state.quickFilter === 'issues' && img.issues.length === 0) return false;
+                
+                // Class filter
+                if (img.hasAnnotations) {
+                    const hasSelectedClass = img.annotations.some(ann => 
+                        state.selectedClasses.has(ann.classId)
+                    );
+                    if (!hasSelectedClass) return false;
+                } else if (state.selectedClasses.size < state.classNames.length) {
+                    return false;
+                }
+                
+                // Issue filter
+                if (state.issueFilters.size > 0) {
+                    const hasSelectedIssue = img.issues.some(issue => 
+                        state.issueFilters.has(issue.rule)
+                    );
+                    if (!hasSelectedIssue) return false;
+                }
+                
+                return true;
+            });
+            
+            renderGallery();
+            updateShowingCount();
+        }
+
+        // Render gallery
+        function renderGallery() {
+            const { filteredImages } = state;
+            
+            if (filteredImages.length === 0) {
+                elements.gallery.innerHTML = '';
+                elements.emptyState.classList.add('active');
+                return;
+            }
+            
+            elements.emptyState.classList.remove('active');
+            
+            elements.gallery.innerHTML = filteredImages.map(img => `
+                <div class="gallery-item ${img.issues.length > 0 ? 'has-issue' : ''}" 
+                     data-id="${img.id}"
+                     onclick="selectImage('${img.id}')">
+                    <img src="${img.imagePath}" 
+                         alt="${img.filename}" 
+                         loading="lazy"
+                         onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22100%22 height=%22100%22><rect fill=%22%231f2128%22 width=%22100%22 height=%22100%22/><text fill=%22%2364748b%22 x=%2250%22 y=%2250%22 text-anchor=%22middle%22 font-size=%2212%22>Image</text></svg>'">
+                    <div class="gallery-item-overlay">
+                        <div class="gallery-item-name">${img.filename}</div>
+                        <div class="gallery-item-stats">
+                            ${img.annotations.length} objects
+                            ${img.issues.length > 0 ? `<span class="issue-indicator">⚠️ ${img.issues.length}</span>` : ''}
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Select image and show detail view
+        async function selectImage(imageId) {
+            const img = state.images.find(i => i.id === imageId);
+            if (!img) return;
+            
+            state.selectedImage = img;
+            
+            document.querySelectorAll('.gallery-item').forEach(el => el.classList.remove('selected'));
+            document.querySelector(`[data-id="${imageId}"]`)?.classList.add('selected');
+            
+            elements.galleryContainer.style.display = 'none';
+            elements.detailView.classList.add('active');
+            
+            await loadDetailImage(img);
+        }
+
+        // Load detail image with annotations
+        async function loadDetailImage(img) {
+            const canvas = elements.detailCanvas;
+            const ctx = canvas.getContext('2d');
+            
+            const image = new Image();
+            image.src = img.imagePath;
+            
+            try {
+                await new Promise((resolve, reject) => {
+                    image.onload = resolve;
+                    image.onerror = reject;
+                });
+            } catch (e) {
+                console.error('Failed to load image:', e);
+                alert('Failed to load image');
+                return;
+            }
+            
+            canvas.width = image.width;
+            canvas.height = image.height;
+            
+            ctx.drawImage(image, 0, 0);
+            
+            if (state.showGrid) {
+                drawGrid(ctx, canvas.width, canvas.height);
+            }
+            
+            drawAnnotations(ctx, img.annotations, canvas.width, canvas.height);
+            
+            updateDetailInfo(img, image.width, image.height);
+            updateAnnotationsList(img);
+            updateImageMeta(img, image);
+        }
+
+        // Draw annotations on canvas
+        function drawAnnotations(ctx, annotations, imgWidth, imgHeight) {
+            annotations.forEach(ann => {
+                if (!state.selectedClasses.has(ann.classId)) return;
+                
+                const x = (ann.x - ann.width / 2) * imgWidth;
+                const y = (ann.y - ann.height / 2) * imgHeight;
+                const w = ann.width * imgWidth;
+                const h = ann.height * imgHeight;
+                const color = state.classColors[ann.classId] || '#fff';
+                
+                // Draw bbox
+                ctx.strokeStyle = color;
+                ctx.lineWidth = Math.max(2, Math.min(imgWidth, imgHeight) / 400);
+                ctx.strokeRect(x, y, w, h);
+                
+                // Draw label
+                if (state.showLabels) {
+                    const label = state.classNames[ann.classId] || `class_${ann.classId}`;
+                    const idText = `#${ann.id}`;
+                    
+                    ctx.font = `bold ${Math.max(11, Math.min(imgWidth, imgHeight) / 60)}px Inter, sans-serif`;
+                    const labelWidth = ctx.measureText(label).width;
+                    ctx.font = `${Math.max(10, Math.min(imgWidth, imgHeight) / 80)}px JetBrains Mono, monospace`;
+                    const idWidth = ctx.measureText(idText).width;
+                    
+                    const boxWidth = Math.max(labelWidth, idWidth) + 16;
+                    const boxHeight = 36;
+                    
+                    // Label background
+                    ctx.fillStyle = color + Math.round(state.labelOpacity * 255).toString(16).padStart(2, '0');
+                    ctx.fillRect(x, y - boxHeight, boxWidth, boxHeight);
+                    
+                    // Label text
+                    ctx.font = `bold ${Math.max(11, Math.min(imgWidth, imgHeight) / 60)}px Inter, sans-serif`;
+                    ctx.fillStyle = '#fff';
+                    ctx.fillText(label, x + 8, y - 20);
+                    
+                    ctx.font = `${Math.max(10, Math.min(imgWidth, imgHeight) / 80)}px JetBrains Mono, monospace`;
+                    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+                    ctx.fillText(idText, x + 8, y - 8);
+                }
+                
+                // Draw center point
+                ctx.fillStyle = color;
+                ctx.beginPath();
+                ctx.arc(ann.x * imgWidth, ann.y * imgHeight, Math.max(3, Math.min(imgWidth, imgHeight) / 400), 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+
+        // Draw grid overlay
+        function drawGrid(ctx, width, height) {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([5, 5]);
+            
+            for (let i = 1; i < 10; i++) {
+                const x = (width / 10) * i;
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, height);
+                ctx.stroke();
+            }
+            
+            for (let i = 1; i < 10; i++) {
+                const y = (height / 10) * i;
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(width, y);
+                ctx.stroke();
+            }
+            
+            ctx.setLineDash([]);
+        }
+
+        // Update detail info panel
+        function updateDetailInfo(img, width, height) {
+            document.getElementById('detailFilename').textContent = img.filename;
+            document.getElementById('detailSplit').textContent = img.split;
+            document.getElementById('detailDimensions').textContent = `${width.toLocaleString()} × ${height.toLocaleString()}`;
+            document.getElementById('detailObjects').textContent = img.annotations.length;
+        }
+
+        // Update annotations list in sidebar
+        function updateAnnotationsList(img) {
+            if (!img.hasAnnotations) {
+                elements.annotationsList.innerHTML = '<p style="color: var(--text-tertiary); text-align: center; padding: var(--space-8);">No annotations</p>';
+                return;
+            }
+            
+            elements.annotationsList.innerHTML = img.annotations.map(ann => {
+                const color = state.classColors[ann.classId] || '#fff';
+                const className = state.classNames[ann.classId] || `class_${ann.classId}`;
+                const issues = img.issues.filter(i => i.annotation.id === ann.id);
+                
+                return `
+                    <div class="annotation-card" style="color: ${color}">
+                        <div class="annotation-header">
+                            <span class="annotation-class">${className}</span>
+                            <span class="annotation-id">#${ann.id}</span>
+                        </div>
+                        <div class="annotation-bbox">
+                            <div class="annotation-bbox-row">
+                                <span>x: <strong>${ann.x.toFixed(4)}</strong></span>
+                                <span>y: <strong>${ann.y.toFixed(4)}</strong></span>
+                            </div>
+                            <div class="annotation-bbox-row" style="margin-top: 4px;">
+                                <span>w: <strong>${ann.width.toFixed(4)}</strong></span>
+                                <span>h: <strong>${ann.height.toFixed(4)}</strong></span>
+                            </div>
+                        </div>
+                        ${issues.length > 0 ? issues.map(i => `
+                            <div class="annotation-issue">⚠️ ${i.name}</div>
+                        `).join('') : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Update image metadata
+        function updateImageMeta(img, image) {
+            const visibleAnnotations = img.annotations.filter(ann => 
+                state.selectedClasses.has(ann.classId)
+            );
+            
+            const classCounts = {};
+            visibleAnnotations.forEach(ann => {
+                classCounts[ann.classId] = (classCounts[ann.classId] || 0) + 1;
+            });
+            
+            elements.imageMeta.innerHTML = `
+                <div class="meta-row">
+                    <span>Aspect Ratio</span>
+                    <span>${(image.width / image.height).toFixed(2)}</span>
+                </div>
+                <div class="meta-row">
+                    <span>Total Annotations</span>
+                    <span>${img.annotations.length}</span>
+                </div>
+                <div class="meta-row">
+                    <span>Visible</span>
+                    <span>${visibleAnnotations.length}</span>
+                </div>
+                <div class="meta-row">
+                    <span>Issues</span>
+                    <span style="color: ${img.issues.length > 0 ? 'var(--warning)' : 'var(--success)'}">
+                        ${img.issues.length > 0 ? `⚠️ ${img.issues.length}` : '✓ None'}
+                    </span>
+                </div>
+                ${Object.entries(classCounts).map(([classId, count]) => `
+                    <div class="meta-row class-stat">
+                        <span>
+                            <span class="color-dot" style="background: ${state.classColors[classId]}"></span>
+                            ${state.classNames[classId] || `class_${classId}`}
+                        </span>
+                        <span>${count}</span>
+                    </div>
+                `).join('')}
+            `;
+        }
+
+        // Navigation
+        function showGallery() {
+            elements.galleryContainer.style.display = 'block';
+            elements.detailView.classList.remove('active');
+            state.selectedImage = null;
+        }
+
+        function showNextImage() {
+            if (!state.selectedImage) return;
+            const idx = state.filteredImages.findIndex(i => i.id === state.selectedImage.id);
+            if (idx < state.filteredImages.length - 1) {
+                selectImage(state.filteredImages[idx + 1].id);
+            }
+        }
+
+        function showPrevImage() {
+            if (!state.selectedImage) return;
+            const idx = state.filteredImages.findIndex(i => i.id === state.selectedImage.id);
+            if (idx > 0) {
+                selectImage(state.filteredImages[idx - 1].id);
+            }
+        }
+
+        // Event Listeners
+        function setupEventListeners() {
+            // Split selector
+            document.querySelectorAll('.split-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.split-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    state.currentSplit = btn.dataset.split;
+                    filterImages();
+                });
+            });
+
+            // Class filters
+            elements.classList.addEventListener('click', (e) => {
+                const item = e.target.closest('.class-item');
+                if (!item) return;
+                
+                const classId = parseInt(item.dataset.class);
+                const checkbox = item.querySelector('input');
+                
+                if (e.target.type !== 'checkbox') {
+                    checkbox.checked = !checkbox.checked;
+                }
+                
+                if (checkbox.checked) {
+                    state.selectedClasses.add(classId);
+                } else {
+                    state.selectedClasses.delete(classId);
+                }
+                
+                filterImages();
+                if (state.selectedImage) {
+                    loadDetailImage(state.selectedImage);
+                }
+            });
+
+            // Select/Deselect all classes
+            document.getElementById('selectAllClasses').addEventListener('click', () => {
+                state.classNames.forEach((_, i) => state.selectedClasses.add(i));
+                renderClassFilters();
+                filterImages();
+                if (state.selectedImage) loadDetailImage(state.selectedImage);
+            });
+
+            document.getElementById('deselectAllClasses').addEventListener('click', () => {
+                state.selectedClasses.clear();
+                renderClassFilters();
+                filterImages();
+                if (state.selectedImage) loadDetailImage(state.selectedImage);
+            });
+
+            // Search
+            elements.searchInput.addEventListener('input', (e) => {
+                state.searchQuery = e.target.value;
+                filterImages();
+            });
+
+            // Quick filters
+            document.querySelectorAll('.quick-filter-tag').forEach(tag => {
+                tag.addEventListener('click', () => {
+                    document.querySelectorAll('.quick-filter-tag').forEach(t => t.classList.remove('active'));
+                    tag.classList.add('active');
+                    state.quickFilter = tag.dataset.filter;
+                    filterImages();
+                });
+            });
+
+            // Opacity slider
+            const opacitySlider = document.getElementById('labelOpacity');
+            opacitySlider.addEventListener('input', (e) => {
+                state.labelOpacity = e.target.value / 100;
+                elements.opacityValue.textContent = e.target.value + '%';
+                if (state.selectedImage) loadDetailImage(state.selectedImage);
+            });
+
+            // Detail view controls
+            document.getElementById('backToGallery').addEventListener('click', showGallery);
+            document.getElementById('nextImage').addEventListener('click', showNextImage);
+            document.getElementById('prevImage').addEventListener('click', showPrevImage);
+            
+            document.getElementById('toggleLabels').addEventListener('click', () => {
+                state.showLabels = !state.showLabels;
+                if (state.selectedImage) loadDetailImage(state.selectedImage);
+            });
+            
+            document.getElementById('toggleGrid').addEventListener('click', () => {
+                state.showGrid = !state.showGrid;
+                if (state.selectedImage) loadDetailImage(state.selectedImage);
+            });
+
+            // Issues panel
+            document.getElementById('issuesBtn').addEventListener('click', showIssuesPanel);
+            document.getElementById('closeIssues').addEventListener('click', hideIssuesPanel);
+            document.getElementById('issuesOverlay').addEventListener('click', hideIssuesPanel);
+
+            // Help
+            document.getElementById('helpBtn').addEventListener('click', () => {
+                elements.shortcutsHelp.classList.toggle('active');
+            });
+
+            // Refresh
+            document.getElementById('refreshBtn').addEventListener('click', async () => {
+                showLoading();
+                try {
+                    const response = await fetch('/api/manifest?refresh=1');
+                    if (!response.ok) throw new Error('Failed to refresh');
+                    
+                    const manifest = await response.json();
+                    state.images = manifest.images || [];
+                    filterImages();
+                    updateStats();
+                } catch (error) {
+                    alert('Failed to refresh: ' + error.message);
+                } finally {
+                    hideLoading();
+                }
+            });
+
+            // Keyboard shortcuts
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') showGallery();
+                if (e.key === 'ArrowRight') showNextImage();
+                if (e.key === 'ArrowLeft') showPrevImage();
+                if (e.key === 'l' || e.key === 'L') {
+                    state.showLabels = !state.showLabels;
+                    if (state.selectedImage) loadDetailImage(state.selectedImage);
+                }
+                if (e.key === 'g' || e.key === 'G') {
+                    state.showGrid = !state.showGrid;
+                    if (state.selectedImage) loadDetailImage(state.selectedImage);
+                }
+                if (e.key === 'h' || e.key === 'H') {
+                    elements.shortcutsHelp.classList.toggle('active');
+                }
+            });
+        }
+
+        // Issues Panel
+        function showIssuesPanel() {
+            const counts = {};
+            ISSUE_RULES.forEach(rule => counts[rule.id] = 0);
+            
+            state.images.forEach(img => {
+                img.issues.forEach(issue => {
+                    counts[issue.rule] = (counts[issue.rule] || 0) + 1;
+                });
+            });
+            
+            const issuesList = document.getElementById('issuesList');
+            issuesList.innerHTML = ISSUE_RULES.map(rule => `
+                <div class="issue-type-item">
+                    <input type="checkbox" id="issue_${rule.id}" 
+                           ${state.issueFilters.has(rule.id) ? 'checked' : ''}
+                           data-issue="${rule.id}">
+                    <label for="issue_${rule.id}">${rule.name}</label>
+                    <span class="issue-count">${(counts[rule.id] || 0).toLocaleString()}</span>
+                </div>
+            `).join('');
+            
+            issuesList.querySelectorAll('input').forEach(cb => {
+                cb.addEventListener('change', () => {
+                    const issueId = cb.dataset.issue;
+                    if (cb.checked) {
+                        state.issueFilters.add(issueId);
+                    } else {
+                        state.issueFilters.delete(issueId);
+                    }
+                    filterImages();
+                    updateActiveFiltersDisplay();
+                });
+            });
+            
+            document.getElementById('selectAllIssues').onclick = () => {
+                ISSUE_RULES.forEach(rule => state.issueFilters.add(rule.id));
+                filterImages();
+                updateActiveFiltersDisplay();
+                showIssuesPanel();
+            };
+            
+            document.getElementById('selectNoneIssues').onclick = () => {
+                state.issueFilters.clear();
+                filterImages();
+                updateActiveFiltersDisplay();
+                showIssuesPanel();
+            };
+            
+            elements.issuesPanel.classList.add('active');
+            elements.issuesOverlay.classList.add('active');
+        }
+
+        function hideIssuesPanel() {
+            elements.issuesPanel.classList.remove('active');
+            elements.issuesOverlay.classList.remove('active');
+        }
+
+        // Update active filters display
+        function updateActiveFiltersDisplay() {
+            const container = document.getElementById('activeFilters');
+            
+            if (state.issueFilters.size === 0) {
+                container.innerHTML = '';
+                return;
+            }
+            
+            const tags = Array.from(state.issueFilters).map(issueId => {
+                const rule = ISSUE_RULES.find(r => r.id === issueId);
+                if (!rule) return '';
+                return `
+                    <span class="active-filter-tag">
+                        ${rule.name}
+                        <span class="remove" data-issue="${issueId}">×</span>
+                    </span>
+                `;
+            }).join('');
+            
+            container.innerHTML = tags + `
+                <button class="clear-all-filters" id="clearAllIssueFilters">Clear All</button>
+            `;
+            
+            container.querySelectorAll('.remove').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const issueId = btn.dataset.issue;
+                    state.issueFilters.delete(issueId);
+                    filterImages();
+                    updateActiveFiltersDisplay();
+                });
+            });
+            
+            document.getElementById('clearAllIssueFilters').addEventListener('click', () => {
+                state.issueFilters.clear();
+                filterImages();
+                updateActiveFiltersDisplay();
+            });
+        }
+
+        // Update stats
+        function updateStats() {
+            document.getElementById('totalImages').textContent = state.images.length.toLocaleString();
+            document.getElementById('annotatedImages').textContent = 
+                state.images.filter(i => i.hasAnnotations).length.toLocaleString();
+            
+            const totalObjects = state.images.reduce((sum, img) => sum + img.annotations.length, 0);
+            document.getElementById('totalObjects').textContent = totalObjects.toLocaleString();
+            
+            const totalIssues = state.images.reduce((sum, img) => sum + img.issues.length, 0);
+            document.getElementById('totalIssues').textContent = totalIssues.toLocaleString();
+        }
+
+        function updateShowingCount() {
+            let text = `Showing <strong>${state.filteredImages.length.toLocaleString()}</strong> of <strong>${state.images.length.toLocaleString()}</strong> images`;
+            
+            if (state.issueFilters.size > 0) {
+                const filterNames = Array.from(state.issueFilters).map(id => {
+                    const rule = ISSUE_RULES.find(r => r.id === id);
+                    return rule ? rule.name : id;
+                });
+                text += ` <span style="color: var(--warning)">• ${filterNames.join(', ')}</span>`;
+            }
+            
+            document.getElementById('showingCount').innerHTML = text;
+        }
+
+        // Loading overlay
+        function showLoading() {
+            elements.loadingOverlay.classList.remove('hidden');
+            elements.errorMessage.classList.remove('active');
+        }
+
+        function hideLoading() {
+            elements.loadingOverlay.classList.add('hidden');
+        }
+
+        function showError(message) {
+            elements.loadingOverlay.classList.add('hidden');
+            elements.errorMessage.classList.add('active');
+            elements.errorDetails.textContent = message;
+            document.getElementById('gallery').innerHTML = '';
+        }
+
+        // Dataset switching
+        async function loadDatasetSelector() {
+            const selector = document.getElementById('datasetSelector');
+            if (!selector) return;
+
+            try {
+                const [datasetsRes, activeRes] = await Promise.all([
+                    fetch('/api/datasets'),
+                    fetch('/api/datasets/active'),
+                ]);
+
+                if (!datasetsRes.ok || !activeRes.ok) {
+                    selector.innerHTML = '<option value="">Default dataset</option>';
+                    return;
+                }
+
+                const datasets = await datasetsRes.json();
+                const active = await activeRes.json();
+                const activeName = active.name || '';
+
+                selector.innerHTML = '';
+                (datasets || []).forEach((ds) => {
+                    const option = document.createElement('option');
+                    option.value = ds.name || ds.path || '';
+                    option.textContent = ds.name || ds.path || 'Unknown';
+                    if (ds.name === activeName || ds.path === active.path) {
+                        option.selected = true;
+                    }
+                    selector.appendChild(option);
+                });
+
+                if (selector.options.length === 0) {
+                    selector.innerHTML = '<option value="">No datasets found</option>';
+                }
+            } catch (error) {
+                console.warn('Failed to load dataset list:', error);
+                selector.innerHTML = '<option value="">Default dataset</option>';
+            }
+        }
+
+        async function switchDataset(name) {
+            try {
+                const response = await fetch('/api/datasets/switch', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name }),
+                });
+                if (!response.ok) throw new Error('Switch failed');
+
+                // Reload the gallery with the new dataset
+                state.images = [];
+                state.selectedClasses.clear();
+                showLoading();
+                await loadManifest();
+                updateStats();
+                filterImages();
+            } catch (error) {
+                console.error('Failed to switch dataset:', error);
+                alert('Failed to switch dataset: ' + error.message);
+            } finally {
+                hideLoading();
+            }
+        }
+
+        document.getElementById('datasetSelector')?.addEventListener('change', (event) => {
+            const name = event.target.value;
+            if (name) switchDataset(name);
+        });
+
+        // Set dataset path from input
+        async function setDatasetPath() {
+            const input = document.getElementById('datasetPathInput');
+            const statusEl = document.getElementById('datasetPathStatus');
+            const path = input.value.trim();
+            if (!path) {
+                statusEl.textContent = 'Please enter a dataset path.';
+                statusEl.style.color = 'var(--warning, #f59e0b)';
+                return;
+            }
+            statusEl.textContent = 'Loading...';
+            statusEl.style.color = 'var(--text-tertiary)';
+            try {
+                const response = await fetch('/api/datasets/set-path', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ path }),
+                });
+                const data = await response.json();
+                if (!response.ok) {
+                    statusEl.textContent = data.error || 'Failed to set path.';
+                    statusEl.style.color = 'var(--error, #ef4444)';
+                    return;
+                }
+                statusEl.textContent = 'Dataset loaded: ' + (data.active?.path || path);
+                statusEl.style.color = 'var(--success, #22c55e)';
+                // Reload selector and gallery
+                await loadDatasetSelector();
+                state.images = [];
+                state.selectedClasses.clear();
+                showLoading();
+                await loadManifest();
+                updateStats();
+                filterImages();
+                hideLoading();
+            } catch (error) {
+                statusEl.textContent = 'Error: ' + error.message;
+                statusEl.style.color = 'var(--error, #ef4444)';
+            }
+        }
+
+        document.getElementById('loadDatasetBtn')?.addEventListener('click', setDatasetPath);
+        document.getElementById('datasetPathInput')?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') setDatasetPath();
+        });
+
+        // Pre-populate path input from active dataset
+        fetch('/api/datasets/active')
+            .then(r => r.ok ? r.json() : null)
+            .then(data => {
+                if (data && data.path && data.configured) {
+                    document.getElementById('datasetPathInput').value = data.path;
+                }
+            })
+            .catch(() => {});
+
+        // Start
+        loadDatasetSelector();
+        init();
+    </script>
+</body>
+</html>
