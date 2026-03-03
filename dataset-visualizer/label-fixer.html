@@ -732,42 +732,41 @@
             state.manifest = data;
         }
 
-        function extractPlates() {
-            state.plates = [];
+        function extractAnnotations() {
+            state.annotations = [];
             
             state.images.forEach(img => {
                 img.annotations.forEach((ann, idx) => {
-                    if (ann.classId === PLATE_OLD_ID || ann.classId === PLATE_NEW_ID) {
-                        // Generate a confidence score (placeholder - in real implementation
-                        // this would come from model inference or annotation metadata)
-                        const confidence = null;  // No fake confidence
-                        
-                        // Build crop URL for the plate
-                        const cropUrl = `/api/crop/${img.split}/${img.filename}?x=${ann.x}&y=${ann.y}&w=${ann.width}&h=${ann.height}`;
-                        
-                        state.plates.push({
-                            key: `${img.id}|${ann.id}`,
-                            imageId: img.id,
-                            imageName: img.filename,
-                            imagePath: img.imagePath,
-                            cropUrl: cropUrl,
-                            split: img.split,
-                            annId: ann.id,
-                            classId: ann.classId,
-                            className: ann.classId === PLATE_OLD_ID ? PLATE_OLD_NAME : PLATE_NEW_NAME,
-                            confidence: confidence,
-                            bbox: { x: ann.x, y: ann.y, w: ann.width, h: ann.height },
-                            issues: img.issues?.filter(i => i.annotation.id === ann.id) || []
-                        });
-                    }
+                    // Extract all annotations regardless of class
+                    // Generate a confidence score (placeholder - in real implementation
+                    // this would come from model inference or annotation metadata)
+                    const confidence = null;  // No fake confidence
+                    
+                    // Build crop URL for the annotation
+                    const cropUrl = `/api/crop/${img.split}/${img.filename}?x=${ann.x}&y=${ann.y}&w=${ann.width}&h=${ann.height}`;
+                    
+                    state.annotations.push({
+                        key: `${img.id}|${ann.id}`,
+                        imageId: img.id,
+                        imageName: img.filename,
+                        imagePath: img.imagePath,
+                        cropUrl: cropUrl,
+                        split: img.split,
+                        annId: ann.id,
+                        classId: ann.classId,
+                        className: CLASS_NAMES[ann.classId],
+                        confidence: confidence,
+                        bbox: { x: ann.x, y: ann.y, w: ann.width, h: ann.height },
+                        issues: img.issues?.filter(i => i.annotation.id === ann.id) || []
+                    });
                 });
             });
             
-            console.log(`Extracted ${state.plates.length} plates`);
-            // Debug: show first plate with class 4 or 5
-            const debugPlate = state.plates.find(p => p.classId === PLATE_OLD_ID || p.classId === PLATE_NEW_ID);
-            if (debugPlate) {
-                console.log('Sample plate:', debugPlate.imageName, 'classId:', debugPlate.classId, 'className:', debugPlate.className);
+            console.log(`Extracted ${state.annotations.length} annotations from ${state.images.length} images`);
+            // Debug: show first annotation
+            if (state.annotations.length > 0) {
+                const debugAnn = state.annotations[0];
+                console.log('Sample annotation:', debugAnn.imageName, 'classId:', debugAnn.classId, 'className:', debugAnn.className);
             }
         }
 
@@ -840,7 +839,7 @@
         
         console.log(`Loaded plate classes: ${PLATE_OLD_NAME}=${PLATE_OLD_ID}, ${PLATE_NEW_NAME}=${PLATE_NEW_ID}`);
         
-            extractPlates();
+            extractAnnotations();
             applyFilters();
             updateStats();
             console.log(`Reloaded ${state.plates.length} plates`);
@@ -1213,7 +1212,7 @@
                 
                 // Clear selection and refresh
                 state.selectedPlates.clear();
-                extractPlates();
+                extractAnnotations();
                 applyFilters();
                 updateStats();
                 updateSelectionUI();
