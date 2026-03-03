@@ -368,7 +368,7 @@
             modelLoaded: false,
             modelPath: null,
             isRunning: false,
-            plates: [],
+            annotations: [],
             results: [],
             currentIndex: 0,
             corrections: []
@@ -465,7 +465,7 @@
             state.results = [];
             state.currentIndex = 0;
             
-            updateStatus('running', 'Analyzing plates...');
+            updateStatus('running', 'Analyzing annotations...');
             els.progressSection.style.display = 'block';
             els.statsPanel.style.display = 'block';
             els.startBtn.disabled = true;
@@ -518,29 +518,29 @@
         }
 
         // Throttling for UI updates
-        let lastPlateUpdate = 0;
-        let pendingPlateUpdate = null;
+        let lastAnnotationUpdate = 0;
+        let pendingAnnotationUpdate = null;
         
         function handleStreamData(data) {
             switch (data.type) {
                 case 'progress':
                     updateProgress(data);
                     break;
-                case 'plate':
-                    // Throttle plate visualization updates
+                case 'annotation':
+                    // Throttle annotation visualization updates
                     const vizSpeed = document.getElementById('vizSpeed').value;
                     const throttleMs = vizSpeed === 'fast' ? 500 : vizSpeed === 'slow' ? 50 : 100;
                     const now = Date.now();
                     
-                    if (now - lastPlateUpdate >= throttleMs) {
-                        lastPlateUpdate = now;
+                    if (now - lastAnnotationUpdate >= throttleMs) {
+                        lastAnnotationUpdate = now;
                         showPlateProcessing(data);
                     } else {
                         // Store pending update and schedule it
-                        pendingPlateUpdate = data;
+                        pendingAnnotationUpdate = data;
                         setTimeout(() => {
-                            if (pendingPlateUpdate === data) {
-                                lastPlateUpdate = Date.now();
+                            if (pendingAnnotationUpdate === data) {
+                                lastAnnotationUpdate = Date.now();
                                 showPlateProcessing(data);
                             }
                         }, throttleMs);
