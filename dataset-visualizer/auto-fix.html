@@ -374,6 +374,12 @@
             corrections: []
         };
 
+        // Color palette for dynamic class coloring
+        const COLOR_PALETTE = ['#e74c3c', '#3498db', '#2ecc71', '#f39c12', '#9b59b6', '#1abc9c', '#e67e22', '#16a085', '#c0392b', '#8e44ad', '#27ae60', '#2980b9', '#f1c40f', '#d35400', '#2c3e50'];
+        function getClassColor(classId) {
+            return COLOR_PALETTE[classId % COLOR_PALETTE.length];
+        }
+
         // DOM Elements
         const els = {
             modelStatus: document.getElementById('modelStatus'),
@@ -597,7 +603,7 @@
                     </div>
                     <div class="ai-prediction">
                         <div class="ai-label">AI Prediction</div>
-                        <div class="ai-result ${data.aiClass}">${data.aiClass === 'old' ? 'plate_old' : 'plate_new'}</div>
+                        <div class="ai-result" style="color: ${getClassColor(data.aiClassId)}">${data.aiClassName}</div>
                         <div class="ai-confidence">${(data.aiConf * 100).toFixed(1)}% confidence</div>
                         <div class="ai-match ${data.mismatch ? 'mismatch' : 'correct'}">
                             ${data.mismatch ? '⚠️ Mismatch with label' : '✓ Matches label'}
