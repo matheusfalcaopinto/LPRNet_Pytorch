@@ -303,7 +303,7 @@
                         <div class="empty-state">
                             <div class="empty-state-icon">🤖</div>
                             <h3>AI Plate Classification</h3>
-                            <p>Upload your YOLOv8-cls model and click Start to begin automatic plate label correction</p>
+                            <p>Upload your YOLOv8-cls model and click Start to begin automatic annotation label correction</p>
                         </div>
                     </div>
 
@@ -595,10 +595,10 @@
                             <span class="image-box-label">Original with BBox</span>
                         </div>
                         <div class="image-box annotation-crop" style="position: relative; background: var(--bg-hover);">
-                            <img src="${data.cropUrl || data.imageUrl}" alt="Cropped plate"
+                            <img src="${data.cropUrl || data.imageUrl}" alt="Cropped annotation"
                                  style="width: 100%; height: 100%; object-fit: contain;"
                                  onerror="this.style.display='none'; this.parentElement.innerHTML='<div style=\\'color: var(--text-tertiary); padding: 10px; font-size: 0.8rem;\\'>Plate crop not available</div>';">
-                            <span class="image-box-label">Cropped Plate</span>
+                            <span class="image-box-label">Cropped Annotation</span>
                         </div>
                     </div>
                     <div class="ai-prediction">
@@ -710,8 +710,8 @@
                     </div>
                     <p style="color: var(--text-secondary); text-align: center;">
                         ${data.mismatches > 0 
-                            ? `Found ${data.mismatches} plates that need label correction. Click "Apply Corrections" to fix them.` 
-                            : 'All plate labels are correct! No corrections needed.'}
+                            ? `Found ${data.mismatches} annotations that need label correction. Click "Apply Corrections" to fix them.`
+                            : 'All annotation labels are correct! No corrections needed.'}
                     </p>
                 </div>
                 
@@ -749,7 +749,7 @@
             const mismatches = state.results.filter(r => r.mismatch);
             if (mismatches.length === 0) return;
 
-            if (!confirm(`Apply corrections to ${mismatches.length} plates?`)) return;
+            if (!confirm(`Apply corrections to ${mismatches.length} annotations?`)) return;
 
             showLoading('Applying corrections...', 'Updating label files');
 
