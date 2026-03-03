@@ -6,7 +6,7 @@
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
-    <title>YOLO Label Fixer - Batch Plate Review</title>
+    <title>YOLO Label Fixer - Batch Annotation Review</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -181,7 +181,7 @@
         .selection-count { font-size: 0.9375rem; }
         .selection-count strong { color: var(--accent); }
 
-        /* Plate Grid */
+        /* Annotation Grid */
         .annotation-grid {
             flex: 1; overflow-y: auto; padding: var(--space-6);
             display: grid;
@@ -189,7 +189,7 @@
             gap: var(--space-5);
         }
 
-        /* Plate Card */
+        /* Annotation Card */
         .annotation-card {
             background: var(--bg-card); border: 2px solid var(--border-default); border-radius: var(--radius-xl);
             overflow: hidden; transition: all 150ms; position: relative;
@@ -386,7 +386,7 @@
                 <div class="logo-icon">🔧</div>
                 <div>
                     <h1>Label Fixer</h1>
-                    <p>Batch Plate Review & Correction</p>
+                    <p>Batch Annotation Review & Correction</p>
                 </div>
             </div>
         </header>
@@ -427,14 +427,7 @@
                 <div class="sidebar-section">
                     <div class="section-title">Statistics</div>
                     <div class="stats-grid">
-                        <div class="stat-card">
-                            <div class="stat-value plate-old" id="countOld">0</div>
-                            <div class="stat-label">plate_old</div>
-                        </div>
-                        <div class="stat-card">
-                            <div class="stat-value plate-new" id="countNew">0</div>
-                            <div class="stat-label">plate_new</div>
-                        </div>
+                        <!-- Dynamic class stats will be inserted here by updateStats() -->
                         <div class="stat-card">
                             <div class="stat-value warning" id="countPending">0</div>
                             <div class="stat-label">Pending</div>
@@ -586,7 +579,7 @@
                     </button>
                 </div>
 
-                <div class="plate-grid" id="plateGrid">
+                <div class="annotation-grid" id="annotationGrid">
                     <div class="empty-state">
                         <div class="empty-state-icon">🔧</div>
                         <h3>Loading plates...</h3>
@@ -601,7 +594,7 @@
     <div class="modal-overlay" id="modalOverlay"></div>
     <div class="modal" id="previewModal">
         <div class="modal-header">
-            <div class="modal-title">Plate Preview</div>
+            <div class="modal-title">Annotation Preview</div>
             <button class="modal-close" id="modalClose">×</button>
         </div>
         <div class="modal-content" id="modalContent"></div>
@@ -825,9 +818,9 @@
             els.countApproved.textContent = approvedCount;
         }
 
-        function getCurrentClass(plate) {
-            const change = state.changes.get(plate.key);
-            return change ? change.to : plate.classId;
+        function getCurrentClass(ann) {
+            const change = state.changes.get(ann.key);
+            return change ? change.to : ann.classId;
         }
 
         function getConfidenceLevel(conf) {
@@ -839,7 +832,7 @@
         function toggleViewMode() {
             state.viewMode = state.viewMode === 'crop' ? 'full' : 'crop';
             const btn = document.getElementById('viewToggleBtn');
-            btn.textContent = state.viewMode === 'crop' ? '🔍 Show Full Image' : '🖼️ Show Plate Crops';
+            btn.textContent = state.viewMode === 'crop' ? '🔍 Show Full Image' : '🖼️ Show Annotation Crops';
             renderAnnotations();
         }
 
@@ -874,7 +867,7 @@
         PLATE_OLD_NAME = names[PLATE_OLD_ID];
         PLATE_NEW_NAME = names[PLATE_NEW_ID];
         
-        console.log(`Loaded plate classes: ${PLATE_OLD_NAME}=${PLATE_OLD_ID}, ${PLATE_NEW_NAME}=${PLATE_NEW_ID}`);
+        console.log(`Loaded class mappings: ${PLATE_OLD_NAME}=${PLATE_OLD_ID}, ${PLATE_NEW_NAME}=${PLATE_NEW_ID}`);
         
             extractAnnotations();
             applyFilters();
@@ -1323,10 +1316,12 @@
         }
 
         function previewPlate(key) {
-            const plate = state.plates.find(p => p.key === key);
-            if (!plate) return;
+            const ann = state.plates.find(p => p.key === key);
+            if (!ann) return;
             
-            const isOld = getCurrentClass(plate) === PLATE_OLD_ID;
+            const currentClass = getCurrentClass(ann);
+            const className = CLASS_NAMES[currentClass] || 'Unknown';
+            const classColor = CLASS_COLORS[currentClass] || '#999';
             
             els.modalContent.innerHTML = `
                 <div style="position: relative; margin-bottom: var(--space-4);">
@@ -1335,25 +1330,25 @@
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); margin-bottom: var(--space-4);">
                     <div style="background: var(--bg-card); padding: var(--space-4); border-radius: var(--radius-lg);">
                         <div style="font-size: 0.75rem; color: var(--text-tertiary); margin-bottom: var(--space-1);">Current Class</div>
-                        <div style="font-size: 1.25rem; font-weight: 700; color: ${isOld ? 'var(--plate-old)' : 'var(--plate-new)'};">
-                            ${isOld ? PLATE_OLD_NAME : PLATE_NEW_NAME}
+                        <div style="font-size: 1.25rem; font-weight: 700; color: ${classColor};">
+                            ${className}
                         </div>
                     </div>
                     <div style="background: var(--bg-card); padding: var(--space-4); border-radius: var(--radius-lg);">
-                        ${plate.confidence !== null ? `<div style="font-size: 0.75rem; color: var(--text-tertiary); margin-bottom: var(--space-1);">Confidence</div><div style="font-size: 1.25rem; font-weight: 700;">${(plate.confidence * 100).toFixed(1)}%</div>` : '<div style="font-size: 0.875rem; color: var(--text-tertiary);">No confidence data</div>'}
+                        ${ann.confidence !== null ? `<div style="font-size: 0.75rem; color: var(--text-tertiary); margin-bottom: var(--space-1);">Confidence</div><div style="font-size: 1.25rem; font-weight: 700;">${(ann.confidence * 100).toFixed(1)}%</div>` : '<div style="font-size: 0.875rem; color: var(--text-tertiary);">No confidence data</div>'}
                     </div>
                 </div>
                 <div style="background: var(--bg-card); padding: var(--space-4); border-radius: var(--radius-lg);">
                     <div style="font-size: 0.75rem; color: var(--text-tertiary); margin-bottom: var(--space-2);">Bounding Box</div>
                     <code style="font-family: 'JetBrains Mono', monospace; font-size: 0.875rem;">
-                        x: ${plate.bbox.x.toFixed(4)}, y: ${plate.bbox.y.toFixed(4)}<br>
-                        w: ${plate.bbox.w.toFixed(4)}, h: ${plate.bbox.h.toFixed(4)}
+                        x: ${ann.bbox.x.toFixed(4)}, y: ${ann.bbox.y.toFixed(4)}<br>
+                        w: ${ann.bbox.w.toFixed(4)}, h: ${ann.bbox.h.toFixed(4)}
                     </code>
                 </div>
-                ${plate.issues.length > 0 ? `
+                ${ann.issues.length > 0 ? `
                     <div style="margin-top: var(--space-4); padding: var(--space-4); background: var(--warning-light); border: 1px solid var(--warning); border-radius: var(--radius-lg);">
                         <div style="font-weight: 600; color: var(--warning); margin-bottom: var(--space-2);">⚠️ Detected Issues</div>
-                        ${plate.issues.map(i => `<div style="font-size: 0.875rem; color: var(--warning);">• ${i.name}</div>`).join('')}
+                        ${ann.issues.map(i => `<div style="font-size: 0.875rem; color: var(--warning);">• ${i.name}</div>`).join('')}
                     </div>
                 ` : ''}
             `;
@@ -1377,23 +1372,23 @@
                     ctx.drawImage(img, 0, 0);
                     
                     // Draw bbox
-                    const bx = (plate.bbox.x - plate.bbox.w/2) * img.width;
-                    const by = (plate.bbox.y - plate.bbox.h/2) * img.height;
-                    const bw = plate.bbox.w * img.width;
-                    const bh = plate.bbox.h * img.height;
+                    const bx = (ann.bbox.x - ann.bbox.w/2) * img.width;
+                    const by = (ann.bbox.y - ann.bbox.h/2) * img.height;
+                    const bw = ann.bbox.w * img.width;
+                    const bh = ann.bbox.h * img.height;
                     
-                    ctx.strokeStyle = isOld ? '#ec4899' : '#8b5cf6';
+                    ctx.strokeStyle = classColor;
                     ctx.lineWidth = Math.max(3, img.width / 300);
                     ctx.strokeRect(bx, by, bw, bh);
                     
                     // Draw label
-                    ctx.fillStyle = isOld ? '#ec4899' : '#8b5cf6';
+                    ctx.fillStyle = classColor;
                     ctx.fillRect(bx, by - 30, bw, 30);
                     ctx.fillStyle = '#fff';
                     ctx.font = `bold ${Math.max(14, img.width/50)}px Inter, sans-serif`;
-                    ctx.fillText(isOld ? 'OLD' : 'NEW', bx + 5, by - 8);
+                    ctx.fillText(className.toUpperCase(), bx + 5, by - 8);
                 };
-                img.src = plate.imagePath;
+                img.src = ann.imagePath;
             }, 100);
         }
 
@@ -1803,10 +1798,10 @@
                                 const data = JSON.parse(line);
                                 
                                 if (data.type === 'result') {
-                                    // Update plate with AI prediction
-                                    const plate = state.plates.find(p => p.key === `${data.imageId}|${data.plateId}`);
-                                    if (plate) {
-                                        plate.aiPrediction = {
+                                    // Update annotation with AI prediction
+                                    const ann = state.plates.find(p => p.key === `${data.imageId}|${data.plateId}`);
+                                    if (ann) {
+                                        ann.aiPrediction = {
                                             class: data.aiClass,
                                             confidence: data.aiConf,
                                             mismatch: data.mismatch
