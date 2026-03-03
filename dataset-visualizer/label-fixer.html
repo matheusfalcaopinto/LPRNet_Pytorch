@@ -659,9 +659,7 @@
 
         // DOM Elements
         const els = {
-            plateGrid: document.getElementById('plateGrid'),
-            countOld: document.getElementById('countOld'),
-            countNew: document.getElementById('countNew'),
+            annotationGrid: document.getElementById('annotationGrid'),
             countPending: document.getElementById('countPending'),
             countApproved: document.getElementById('countApproved'),
             showingCount: document.getElementById('showingCount'),
@@ -709,7 +707,7 @@
                 applyFilters();
             } catch (e) {
                 console.error('Init error:', e);
-                els.plateGrid.innerHTML = `
+                els.annotationGrid.innerHTML = `
                     <div class="empty-state">
                         <div class="empty-state-icon">⚠️</div>
                         <h3>Error loading dataset</h3>
@@ -937,7 +935,7 @@
             }
             
             if (state.filteredAnnotations.length === 0) {
-                els.plateGrid.innerHTML = `
+                els.annotationGrid.innerHTML = `
                     <div class="empty-state">
                         <div class="empty-state-icon">🔍</div>
                         <h3>No annotations found</h3>
@@ -957,7 +955,7 @@
             
             const isCropView = state.viewMode === 'crop';
             
-            els.plateGrid.innerHTML = annotationsToShow.map(ann => {
+            els.annotationGrid.innerHTML = annotationsToShow.map(ann => {
                 const currentClass = getCurrentClass(ann);
                 const classColor = CLASS_COLORS[currentClass] || '#999';
                 const className = CLASS_NAMES[currentClass] || 'Unknown';
@@ -1026,7 +1024,7 @@
             // Add pagination controls
             const totalPages = Math.ceil(state.filteredAnnotations.length / state.pageSize);
             if (totalPages > 1) {
-                els.plateGrid.innerHTML += `
+                els.annotationGrid.innerHTML += `
                     <div style="grid-column: 1 / -1; display: flex; justify-content: center; align-items: center; gap: var(--space-4); padding: var(--space-6);">
                         <button class="btn" onclick="changePage(${state.currentPage - 1})" ${state.currentPage === 1 ? 'disabled' : ''}>
                             ← Previous
@@ -1062,7 +1060,7 @@
             if (page >= 1 && page <= totalPages) {
                 state.currentPage = page;
             renderAnnotations();
-                els.plateGrid.scrollTop = 0;
+                els.annotationGrid.scrollTop = 0;
                 // Refresh bboxes after page change
                 setTimeout(refreshAllBboxes, 200);
                 setTimeout(refreshAllBboxes, 600);
@@ -1654,7 +1652,7 @@
                     }
                 }
             });
-        }, { root: els.plateGrid, threshold: 0.5 });
+        }, { root: els.annotationGrid, threshold: 0.5 });
 
         // Window resize handler
         let resizeTimeout;
