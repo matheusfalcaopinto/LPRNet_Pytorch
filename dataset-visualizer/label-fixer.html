@@ -1035,8 +1035,8 @@
                                 <button class="annotation-action-btn approve" onclick="approvePlate('${ann.key}', event)">
                                     ✓ Keep
                                 </button>
-                                <button class="annotation-action-btn swap" onclick="swapPlate('${ann.key}', event)">
-                                    🔄 Swap
+                                <button class="annotation-action-btn swap" onclick="showClassPicker('${ann.key}', event)">
+                                    ⚙️ Class
                                 </button>
                             </div>
                         </div>
@@ -1169,8 +1169,8 @@
             els.batchDeleteImages.disabled = count === 0;
             
             // Update select all checkbox
-            const allSelected = state.filteredPlates.length > 0 && 
-                state.filteredPlates.every(p => state.selectedPlates.has(p.key));
+            const allSelected = state.filteredAnnotations.length > 0 && 
+                state.filteredAnnotations.every(p => state.selectedPlates.has(p.key));
             els.selectAll.checked = allSelected;
         }
 
@@ -1277,20 +1277,49 @@
             applyFilters();
         }
 
-        function swapPlate(key, event) {
-            event.stopPropagation();
+        function changeAnnotationClass(key, newClassId, event) {
+            if (event) event.stopPropagation();
             const plate = state.plates.find(p => p.key === key);
             if (!plate) return;
             
             const currentClass = getCurrentClass(plate);
-            const newClass = currentClass === PLATE_OLD_ID ? PLATE_NEW_ID : PLATE_OLD_ID;
+            if (currentClass === newClassId) return; // No change
             
-            state.changes.set(key, { from: currentClass, to: newClass });
+            state.changes.set(key, { from: currentClass, to: newClassId });
             state.rejectedPlates.add(key);
             state.approvedPlates.delete(key);
             state.hasChanges = true;
             els.saveBtn.disabled = false;
             applyFilters();
+        }
+
+        function showClassPicker(key, event) {
+            event.stopPropagation();
+            const plate = state.plates.find(p => p.key === key);
+            if (!plate) return;
+            
+            const currentClass = getCurrentClass(plate);
+            const currentName = CLASS_NAMES[currentClass];
+            
+            // Create a simple prompt-based picker
+            const options = CLASS_NAMES.map((name, idx) => 
+                `${idx}: ${name}${idx === currentClass ? ' (current)' : ''}`
+            ).join('\n');
+            
+            const choice = prompt(
+                `Current class: ${currentName}\n\nSelect new class ID:\n\n${options}`,
+                currentClass
+            );
+            
+            if (choice === null) return; // User cancelled
+            
+            const newClassId = parseInt(choice);
+            if (isNaN(newClassId) || newClassId < 0 || newClassId >= CLASS_NAMES.length) {
+                alert('Invalid class ID. Please enter a number between 0 and ' + (CLASS_NAMES.length - 1));
+                return;
+            }
+            
+            changeAnnotationClass(key, newClassId);
         }
 
         function previewPlate(key) {
@@ -1371,22 +1400,22 @@
         // Batch operations
         els.selectAll.addEventListener('change', () => {
             if (els.selectAll.checked) {
-                state.filteredPlates.forEach(p => state.selectedPlates.add(p.key));
+                state.filteredAnnotations.forEach(p => state.selectedPlates.add(p.key));
             } else {
-                state.filteredPlates.forEach(p => state.selectedPlates.delete(p.key));
+                state.filteredAnnotations.forEach(p => state.selectedPlates.delete(p.key));
             }
             renderAnnotations();
         });
 
         // Select All on Page button
         document.getElementById('selectPageBtn').addEventListener('click', () => {
-            // Get plates visible on current page
+            // Get annotations visible on current page
             const startIdx = (state.currentPage - 1) * state.pageSize;
-            const endIdx = Math.min(startIdx + state.pageSize, state.filteredPlates.length);
-            const platesToShow = state.filteredPlates.slice(startIdx, endIdx);
+            const endIdx = Math.min(startIdx + state.pageSize, state.filteredAnnotations.length);
+            const annotationsToShow = state.filteredAnnotations.slice(startIdx, endIdx);
             
-            // Select all plates on current page
-            platesToShow.forEach(p => state.selectedPlates.add(p.key));
+            // Select all annotations on current page
+            annotationsToShow.forEach(p => state.selectedPlates.add(p.key));
             els.selectAll.checked = true;
             renderAnnotations();
         });
@@ -1403,46 +1432,111 @@
         });
 
         els.batchSwap.addEventListener('click', () => {
+            if (state.selectedPlates.size === 0) return;
+            
+            // Show class picker for batch reclassification
+            const options = CLASS_NAMES.map((name, idx) => 
+                `${idx}: ${name}`
+            ).join('\n');
+            
+            const choice = prompt(
+                `Reclassify ${state.selectedPlates.size} selected annotation(s).\n\nSelect new class ID:\n\n${options}`
+            );
+            
+            if (choice === null) return; // User cancelled
+            
+            const newClassId = parseInt(choice);
+            if (isNaN(newClassId) || newClassId < 0 || newClassId >= CLASS_NAMES.length) {
+                alert('Invalid class ID. Please enter a number between 0 and ' + (CLASS_NAMES.length - 1));
+                return;
+            }
+            
+            // Apply to all selected
+            let count = 0;
             state.selectedPlates.forEach(key => {
                 const plate = state.plates.find(p => p.key === key);
                 if (plate) {
                     const currentClass = getCurrentClass(plate);
-                    const newClass = currentClass === PLATE_OLD_ID ? PLATE_NEW_ID : PLATE_OLD_ID;
-                    state.changes.set(key, { from: currentClass, to: newClass });
-                    state.rejectedPlates.add(key);
-                    state.approvedPlates.delete(key);
+                    if (currentClass !== newClassId) {
+                        state.changes.set(key, { from: currentClass, to: newClassId });
+                        state.rejectedPlates.add(key);
+                        state.approvedPlates.delete(key);
+                        count++;
+                    }
                 }
             });
-            state.hasChanges = true;
-            els.saveBtn.disabled = false;
+            
+            if (count > 0) {
+                state.hasChanges = true;
+                els.saveBtn.disabled = false;
+                alert(`Reclassified ${count} annotation(s) to ${CLASS_NAMES[newClassId]}`);
+            } else {
+                alert('No annotations were changed (all already have the target class)');
+            }
+            
             state.selectedPlates.clear();
             applyFilters();
         });
 
+        // Batch reclassify all: Convert all annotations of one class to another
         document.getElementById('batchSwapAllOld').addEventListener('click', () => {
-            if (!confirm('Swap ALL plate_old to plate_new?')) return;
+            // Generic batch reclassification
+            const fromOptions = CLASS_NAMES.map((name, idx) => `${idx}: ${name}`).join('\n');
+            const fromChoice = prompt(`Batch Reclassify All\n\nSelect SOURCE class ID:\n\n${fromOptions}`);
+            
+            if (fromChoice === null) return;
+            const fromClassId = parseInt(fromChoice);
+            if (isNaN(fromClassId) || fromClassId < 0 || fromClassId >= CLASS_NAMES.length) {
+                alert('Invalid source class ID');
+                return;
+            }
+            
+            const toOptions = CLASS_NAMES.map((name, idx) => 
+                `${idx}: ${name}${idx === fromClassId ? ' (same as source - will skip)' : ''}`
+            ).join('\n');
+            const toChoice = prompt(`Reclassify all "${CLASS_NAMES[fromClassId]}" to:\n\n${toOptions}`);
+            
+            if (toChoice === null) return;
+            const toClassId = parseInt(toChoice);
+            if (isNaN(toClassId) || toClassId < 0 || toClassId >= CLASS_NAMES.length) {
+                alert('Invalid target class ID');
+                return;
+            }
+            
+            if (fromClassId === toClassId) {
+                alert('Source and target classes are the same - no changes needed');
+                return;
+            }
+            
+            const fromName = CLASS_NAMES[fromClassId];
+            const toName = CLASS_NAMES[toClassId];
+            
+            if (!confirm(`Reclassify ALL "${fromName}" annotations to "${toName}"?\n\nThis will affect all ${fromName} annotations in the dataset.`)) return;
+            
+            let count = 0;
             state.plates.forEach(p => {
-                if (getCurrentClass(p) === PLATE_OLD_ID) {
-                    state.changes.set(p.key, { from: PLATE_OLD_ID, to: PLATE_NEW_ID });
+                if (getCurrentClass(p) === fromClassId) {
+                    state.changes.set(p.key, { from: fromClassId, to: toClassId });
                     state.rejectedPlates.add(p.key);
+                    count++;
                 }
             });
-            state.hasChanges = true;
-            els.saveBtn.disabled = false;
+            
+            if (count > 0) {
+                state.hasChanges = true;
+                els.saveBtn.disabled = false;
+                alert(`Queued ${count} annotation(s) for reclassification from ${fromName} to ${toName}`);
+            } else {
+                alert(`No ${fromName} annotations found in dataset`);
+            }
+            
             applyFilters();
         });
 
+        // Remove the second batch swap button handler - it's now covered by the generic one above
         document.getElementById('batchSwapAllNew').addEventListener('click', () => {
-            if (!confirm('Swap ALL plate_new to plate_old?')) return;
-            state.plates.forEach(p => {
-                if (getCurrentClass(p) === PLATE_NEW_ID) {
-                    state.changes.set(p.key, { from: PLATE_NEW_ID, to: PLATE_OLD_ID });
-                    state.rejectedPlates.add(p.key);
-                }
-            });
-            state.hasChanges = true;
-            els.saveBtn.disabled = false;
-            applyFilters();
+            // Redirect to the same generic batch reclassification function
+            document.getElementById('batchSwapAllOld').click();
         });
 
         // Regenerate manifest
