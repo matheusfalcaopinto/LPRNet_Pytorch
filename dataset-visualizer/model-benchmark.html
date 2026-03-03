@@ -388,7 +388,6 @@
                         <div class="chart-title">Confusion Matrix</div>
                         <div class="label-swap-notice">
                             <span class="notice-icon">⚠️</span>
-                            <span>Note: Labels are swapped in the model - "old" in model = Mercosul (New) plates, "new" in model = Brazilian (Old) plates</span>
                         </div>
                         <div class="image-grid confusion-grid" id="confusionMatrixGrid">
                             <!-- Populated by JS -->
@@ -408,7 +407,6 @@
                         <div class="chart-title">Validation Samples</div>
                         <div class="label-swap-notice">
                             <span class="notice-icon">⚠️</span>
-                            <span>Label Mapping: Model "old" → Mercosul (New) plates | Model "new" → Brazilian (Old) plates</span>
                         </div>
                         <div class="validation-comparison" id="validationImagesGrid">
                             <!-- Populated by JS -->
@@ -727,8 +725,6 @@
         }
 
         // Label swapping mapping - the model was trained with swapped labels
-        // Model's "old" class actually represents NEW Mercosul plates
-        // Model's "new" class actually represents OLD Brazilian plates
         const LABEL_SWAP = {
             'old': 'Mercosul (New)',
             'new': 'Brazilian (Old)',
