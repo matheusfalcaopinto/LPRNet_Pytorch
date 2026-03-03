@@ -459,8 +459,7 @@
                         <label class="filter-label">Show Plates</label>
                         <select class="filter-select" id="filterClass">
                             <option value="all">All Classes</option>
-                            <option value="old">plate_old only</option>
-                            <option value="new">plate_new only</option>
+                            <!-- Dynamic class filters will be populated in init() -->
                             <option value="conflict">Conflicting labels</option>
                         </select>
                     </div>
@@ -500,21 +499,21 @@
                             <span class="batch-btn-icon">🔄</span>
                             <div class="batch-btn-content">
                                 <div class="batch-btn-title">Swap Selected</div>
-                                <div class="batch-btn-desc">Toggle plate_old ↔ plate_new</div>
+                                <div class="batch-btn-desc">Reclassify selected annotations</div>
                             </div>
                         </button>
                         <button class="batch-btn" id="batchSwapAllOld">
                             <span class="batch-btn-icon">⏩</span>
                             <div class="batch-btn-content">
                                 <div class="batch-btn-title">All Old → New</div>
-                                <div class="batch-btn-desc">Convert all plate_old to plate_new</div>
+                                <div class="batch-btn-desc">Reclassify all annotations of one class</div>
                             </div>
                         </button>
                         <button class="batch-btn" id="batchSwapAllNew">
                             <span class="batch-btn-icon">⏪</span>
                             <div class="batch-btn-content">
                                 <div class="batch-btn-title">All New → Old</div>
-                                <div class="batch-btn-desc">Convert all plate_new to plate_old</div>
+                                <div class="batch-btn-desc">Reclassify all annotations of one class</div>
                             </div>
                         </button>
                         <button class="batch-btn" id="batchDeleteImages" disabled style="border-color: var(--danger);">
@@ -857,29 +856,16 @@
             classMap[name.toLowerCase()] = idx;
         });
         
-        PLATE_OLD_ID = classMap['plate_old'];
-        PLATE_NEW_ID = classMap['plate_new'];
-        
-        if (PLATE_OLD_ID === undefined || PLATE_NEW_ID === undefined) {
-            throw new Error('Could not find plate_old or plate_new in dataset config');
-        }
-        
-        PLATE_OLD_NAME = names[PLATE_OLD_ID];
-        PLATE_NEW_NAME = names[PLATE_NEW_ID];
-        
-        console.log(`Loaded class mappings: ${PLATE_OLD_NAME}=${PLATE_OLD_ID}, ${PLATE_NEW_NAME}=${PLATE_NEW_ID}`);
-        
             extractAnnotations();
             applyFilters();
             updateStats();
             console.log(`Reloaded ${state.plates.length} plates`);
             // Show stats
-            let oldCount = 0, newCount = 0;
+            let classCounts = {};
             state.plates.forEach(p => {
-                if (p.classId === PLATE_OLD_ID) oldCount++;
-                if (p.classId === PLATE_NEW_ID) newCount++;
+                classCounts[p.classId] = (classCounts[p.classId] || 0) + 1;
             });
-            console.log(`  plate_old: ${oldCount}, plate_new: ${newCount}`);
+            console.log('Class counts:', classCounts);
         }
 
         function applyFilters() {
@@ -1632,7 +1618,7 @@
                         const plate = state.plates.find(p => p.key === key);
                         if (plate) {
                             plate.classId = change.to;
-                            plate.className = change.to === PLATE_OLD_ID ? PLATE_OLD_NAME : PLATE_NEW_NAME;
+                            plate.className = CLASS_NAMES[change.to];
                         }
                     });
                     
