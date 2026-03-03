@@ -456,7 +456,7 @@
                 <div class="sidebar-section">
                     <div class="section-title">Filter & Sort</div>
                     <div class="filter-group">
-                        <label class="filter-label">Show Plates</label>
+                        <label class="filter-label">Show Annotations</label>
                         <select class="filter-select" id="filterClass">
                             <option value="all">All Classes</option>
                             <!-- Dynamic class filters will be populated in init() -->
@@ -505,14 +505,14 @@
                         <button class="batch-btn" id="batchSwapAllOld">
                             <span class="batch-btn-icon">⏩</span>
                             <div class="batch-btn-content">
-                                <div class="batch-btn-title">All Old → New</div>
+                                <div class="batch-btn-title">Reclassify Class A → B</div>
                                 <div class="batch-btn-desc">Reclassify all annotations of one class</div>
                             </div>
                         </button>
                         <button class="batch-btn" id="batchSwapAllNew">
                             <span class="batch-btn-icon">⏪</span>
                             <div class="batch-btn-content">
-                                <div class="batch-btn-title">All New → Old</div>
+                                <div class="batch-btn-title">Reclassify Class B → A</div>
                                 <div class="batch-btn-desc">Reclassify all annotations of one class</div>
                             </div>
                         </button>
@@ -547,7 +547,7 @@
             <main class="content">
                 <div class="progress-container" id="progressContainer" style="display: none;">
                     <div class="progress-header">
-                        <span>Loading plates...</span>
+                        <span>Loading annotations...</span>
                         <span id="progressText">0 / 0</span>
                     </div>
                     <div class="progress-bar">
@@ -557,7 +557,7 @@
 
                 <div class="content-header">
                     <div class="selection-info">
-                        <span class="selection-count">Showing <strong id="showingCount">0</strong> plates</span>
+                        <span class="selection-count">Showing <strong id="showingCount">0</strong> annotations</span>
                         <span class="selection-count" id="selectedCount" style="display: none;">| <strong id="selectedNum">0</strong> selected</span>
                     </div>
                     <div style="display: flex; gap: var(--space-3);">
@@ -581,7 +581,7 @@
                 <div class="annotation-grid" id="annotationGrid">
                     <div class="empty-state">
                         <div class="empty-state-icon">🔧</div>
-                        <h3>Loading plates...</h3>
+                        <h3>Loading annotations...</h3>
                         <p>Please wait while we load the dataset</p>
                     </div>
                 </div>
