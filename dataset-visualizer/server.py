@@ -124,28 +124,6 @@ COLOR_PALETTE = [
 ]
 
 
-def get_plate_class_ids(manifest: dict):
-    """Extract plate_old and plate_new class IDs from manifest config."""
-    config = manifest.get("config", {})
-    names = config.get("names", [])
-    
-    # Build case-insensitive map
-    class_map = {}
-    for idx, name in enumerate(names):
-        class_map[str(name).lower()] = idx
-    
-    old_id = class_map.get("plate_old")
-    new_id = class_map.get("plate_new")
-    
-    if old_id is None or new_id is None:
-        return None
-    
-    return {
-        "old": old_id, 
-        "new": new_id, 
-        "old_name": names[old_id], 
-        "new_name": names[new_id]
-    }
 
 class DatasetScanner:
     """Scans the dataset and generates a manifest."""
