@@ -840,7 +840,7 @@
             state.viewMode = state.viewMode === 'crop' ? 'full' : 'crop';
             const btn = document.getElementById('viewToggleBtn');
             btn.textContent = state.viewMode === 'crop' ? '🔍 Show Full Image' : '🖼️ Show Plate Crops';
-            renderPlates();
+            renderAnnotations();
         }
 
         async function hardRefresh() {
@@ -946,22 +946,22 @@
             });
             
             state.filteredAnnotations = filtered;
-            renderPlates();
+            renderAnnotations();
             updateStats();
         }
 
-        function renderPlates() {
+        function renderAnnotations() {
             // Debug: log first plate's class
-            if (state.filteredPlates.length > 0) {
-                const first = state.filteredPlates[0];
-                console.log('renderPlates - first plate:', first.key, 'classId:', first.classId, 'currentClass:', getCurrentClass(first));
+            if (state.filteredAnnotations.length > 0) {
+                const first = state.filteredAnnotations[0];
+                console.log('renderAnnotations - first annotation:', first.key, 'classId:', first.classId, 'currentClass:', getCurrentClass(first));
             }
             
-            if (state.filteredPlates.length === 0) {
+            if (state.filteredAnnotations.length === 0) {
                 els.plateGrid.innerHTML = `
                     <div class="empty-state">
                         <div class="empty-state-icon">🔍</div>
-                        <h3>No plates found</h3>
+                        <h3>No annotations found</h3>
                         <p>Try adjusting your filters</p>
                     </div>
                 `;
@@ -971,36 +971,36 @@
             
             // Pagination
             const startIdx = (state.currentPage - 1) * state.pageSize;
-            const endIdx = Math.min(startIdx + state.pageSize, state.filteredPlates.length);
-            const platesToShow = state.filteredPlates.slice(startIdx, endIdx);
+            const endIdx = Math.min(startIdx + state.pageSize, state.filteredAnnotations.length);
+            const annotationsToShow = state.filteredAnnotations.slice(startIdx, endIdx);
             
-            els.showingCount.textContent = `${state.filteredPlates.length} (page ${state.currentPage} of ${Math.ceil(state.filteredPlates.length / state.pageSize)})`;
+            els.showingCount.textContent = `${state.filteredAnnotations.length} (page ${state.currentPage} of ${Math.ceil(state.filteredAnnotations.length / state.pageSize)})`;
             
             const isCropView = state.viewMode === 'crop';
             
-            els.plateGrid.innerHTML = platesToShow.map(p => {
-                const currentClass = getCurrentClass(p);
-                const isOld = currentClass === PLATE_OLD_ID;
-                const isSelected = state.selectedPlates.has(p.key);
-                const isApproved = state.approvedPlates.has(p.key);
-                const isRejected = state.rejectedPlates.has(p.key);
-                const hasChange = state.changes.has(p.key);
-                const confLevel = getConfidenceLevel(p.confidence);
-                
+            els.plateGrid.innerHTML = annotationsToShow.map(ann => {
+                const currentClass = getCurrentClass(ann);
+                const classColor = CLASS_COLORS[currentClass] || '#999';
+                const className = CLASS_NAMES[currentClass] || 'Unknown';
+                const isSelected = state.selectedPlates.has(ann.key);
+                const isApproved = state.approvedPlates.has(ann.key);
+                const isRejected = state.rejectedPlates.has(ann.key);
+                const hasChange = state.changes.has(ann.key);
+                const confLevel = getConfidenceLevel(ann.confidence);
                 // AI prediction data
-                const hasAiPrediction = p.aiPrediction !== undefined;
-                const aiMismatch = hasAiPrediction && p.aiPrediction.mismatch;
-                const aiClass = hasAiPrediction ? p.aiPrediction.class : null;
-                const aiConf = hasAiPrediction ? p.aiPrediction.confidence : null;
+                const hasAiPrediction = ann.aiPrediction !== undefined;
+                const aiMismatch = hasAiPrediction && ann.aiPrediction.mismatch;
+                const aiClass = hasAiPrediction ? ann.aiPrediction.class : null;
+                const aiConf = hasAiPrediction ? ann.aiPrediction.confidence : null;
                 
                 // Use crop URL in crop view, full image in full view
-                const imgSrc = isCropView ? p.cropUrl : p.imagePath;
-                const imgOnload = isCropView ? '' : `onload="positionBbox(this, '${p.key}')"`;
-                const bboxOverlay = isCropView ? '' : `<div class="plate-bbox-overlay ${isOld ? 'old' : 'new'}" id="bbox-${p.key}" style="display: none;"></div>`;
+                const imgSrc = isCropView ? ann.cropUrl : ann.imagePath;
+                const imgOnload = isCropView ? '' : `onload="positionBbox(this, '${ann.key}')"`;
+                const bboxOverlay = isCropView ? '' : `<div class="annotation-bbox-overlay" id="bbox-${ann.key}" style="display: none; border-color: ${classColor}"></div>`;
                 
                 return `
-                    <div class="plate-card ${isSelected ? 'selected' : ''} ${isApproved ? 'approved' : ''} ${isRejected ? 'rejected' : ''} ${aiMismatch ? 'ai-mismatch' : ''}" data-key="${p.key}">
-                        <input type="checkbox" class="plate-checkbox" ${isSelected ? 'checked' : ''} onchange="toggleSelect('${p.key}')">
+                    <div class="annotation-card ${isSelected ? 'selected' : ''} ${isApproved ? 'approved' : ''} ${isRejected ? 'rejected' : ''} ${aiMismatch ? 'ai-mismatch' : ''}" data-key="${ann.key}">
+                        <input type="checkbox" class="annotation-checkbox" ${isSelected ? 'checked' : ''} onchange="toggleSelect('${ann.key}')">
                         
                         ${hasAiPrediction ? `
                             <div class="ai-badge ${aiMismatch ? 'mismatch' : ''}">
@@ -1015,30 +1015,27 @@
                         ${!hasAiPrediction && isRejected ? '<span class="status-badge rejected">Swapped</span>' : ''}
                         ${!hasAiPrediction && !isApproved && !isRejected ? '<span class="status-badge pending">Pending</span>' : ''}
                         
-                        <div class="plate-image-container ${isCropView ? 'crop-view' : ''}" onclick="previewPlate('${p.key}')" data-key="${p.key}">
-                            <img class="plate-image" src="${imgSrc}" loading="lazy" 
+                        <div class="annotation-image-container ${isCropView ? 'crop-view' : ''}" onclick="previewPlate('${ann.key}')" data-key="${ann.key}">
+                            <img class="annotation-image" src="${imgSrc}" loading="lazy"
                                  ${imgOnload}
                                  onerror="this.style.display='none'; this.parentElement.classList.add('no-image');">
                             ${bboxOverlay}
-                            ${p.issues.length > 0 ? '<span class="issue-badge">!</span>' : ''}
+                            ${ann.issues.length > 0 ? '<span class="issue-badge">!</span>' : ''}
                         </div>
                         
-                        <div class="plate-info">
-                            <div class="plate-header">
-                                <div class="plate-class ${isOld ? 'old' : 'new'}">
-                                    <span class="plate-class-indicator ${isOld ? 'old' : 'new'}"></span>
-                                    ${isOld ? PLATE_OLD_NAME : PLATE_NEW_NAME}
-                                </div>
-                                ${p.confidence !== null ? `<div class="plate-confidence ${confLevel}">${(p.confidence * 100).toFixed(0)}%</div>` : ''}
+                        <div class="annotation-info">
+                            <div class="annotation-header">
+                                <span class="annotation-class" style="background-color: ${classColor}">${className}</span>
+                                ${ann.confidence !== null ? `<div class="annotation-confidence ${confLevel}">${(ann.confidence * 100).toFixed(0)}%</div>` : ''}
                             </div>
-                            <div class="plate-meta">
-                                <div class="plate-filename">${p.imageName}</div>
+                            <div class="annotation-meta">
+                                <div class="annotation-filename">${ann.imageName}</div>
                             </div>
-                            <div class="plate-actions">
-                                <button class="plate-action-btn approve" onclick="approvePlate('${p.key}', event)">
+                            <div class="annotation-actions">
+                                <button class="annotation-action-btn approve" onclick="approvePlate('${ann.key}', event)">
                                     ✓ Keep
                                 </button>
-                                <button class="plate-action-btn swap" onclick="swapPlate('${p.key}', event)">
+                                <button class="annotation-action-btn swap" onclick="swapPlate('${ann.key}', event)">
                                     🔄 Swap
                                 </button>
                             </div>
@@ -1048,7 +1045,7 @@
             }).join('');
             
             // Add pagination controls
-            const totalPages = Math.ceil(state.filteredPlates.length / state.pageSize);
+            const totalPages = Math.ceil(state.filteredAnnotations.length / state.pageSize);
             if (totalPages > 1) {
                 els.plateGrid.innerHTML += `
                     <div style="grid-column: 1 / -1; display: flex; justify-content: center; align-items: center; gap: var(--space-4); padding: var(--space-6);">
@@ -1069,7 +1066,7 @@
             
             // Observe all images for lazy loading
             setTimeout(() => {
-                document.querySelectorAll('.plate-image').forEach(img => {
+                document.querySelectorAll('.annotation-image').forEach(img => {
                     bboxObserver.observe(img);
                 });
             }, 100);
@@ -1082,10 +1079,10 @@
         }
 
         window.changePage = function(page) {
-            const totalPages = Math.ceil(state.filteredPlates.length / state.pageSize);
+            const totalPages = Math.ceil(state.filteredAnnotations.length / state.pageSize);
             if (page >= 1 && page <= totalPages) {
                 state.currentPage = page;
-                renderPlates();
+            renderAnnotations();
                 els.plateGrid.scrollTop = 0;
                 // Refresh bboxes after page change
                 setTimeout(refreshAllBboxes, 200);
@@ -1143,7 +1140,7 @@
         // Batch process all visible bboxes
         window.refreshAllBboxes = function() {
             setTimeout(() => {
-                document.querySelectorAll('.plate-image').forEach(img => {
+                document.querySelectorAll('.annotation-image').forEach(img => {
                     const key = img.parentElement.dataset.key;
                     if (key) positionBbox(img, key);
                 });
@@ -1378,7 +1375,7 @@
             } else {
                 state.filteredPlates.forEach(p => state.selectedPlates.delete(p.key));
             }
-            renderPlates();
+            renderAnnotations();
         });
 
         // Select All on Page button
@@ -1391,7 +1388,7 @@
             // Select all plates on current page
             platesToShow.forEach(p => state.selectedPlates.add(p.key));
             els.selectAll.checked = true;
-            renderPlates();
+            renderAnnotations();
         });
 
         els.batchApprove.addEventListener('click', () => {

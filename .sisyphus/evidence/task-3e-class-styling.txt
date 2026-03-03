@@ -1,0 +1,20 @@
+=== CLASS STYLING EVIDENCE ===
+
+1. Dynamic class badge with COLOR styling:
+                                <span class="annotation-class" style="background-color: ${classColor}">${className}</span>
+
+2. Dynamic bbox overlay with color:
+                const bboxOverlay = isCropView ? '' : `<div class="annotation-bbox-overlay" id="bbox-${ann.key}" style="display: none; border-color: ${classColor}"></div>`;
+
+3. filteredAnnotations usage in renderAnnotations():
+1:            if (state.filteredAnnotations.length > 0) {
+2:                const first = state.filteredAnnotations[0];
+6:            if (state.filteredAnnotations.length === 0) {
+20:            const endIdx = Math.min(startIdx + state.pageSize, state.filteredAnnotations.length);
+21:            const annotationsToShow = state.filteredAnnotations.slice(startIdx, endIdx);
+23:            els.showingCount.textContent = `${state.filteredAnnotations.length} (page ${state.currentPage} of ${Math.ceil(state.filteredAnnotations.length / state.pageSize)})`;
+27:            els.plateGrid.innerHTML = annotationsToShow.map(ann => {
+
+4. Hardcoded PLATE_OLD_NAME/PLATE_NEW_NAME removed:
+0
+✓ 0 hardcoded plate names
