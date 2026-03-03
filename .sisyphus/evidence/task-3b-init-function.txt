@@ -1,0 +1,46 @@
+# Task 3b: init() Function Refactor
+
+## NEW init() FUNCTION (lines 693-724)
+
+```javascript
+async function init() {
+    showLoading();
+    try {
+        await loadManifest();
+
+        // Load class names from manifest
+        CLASS_NAMES = state.manifest.config.names || [];
+        
+        // Assign colors dynamically
+        CLASS_COLORS = {};
+        CLASS_NAMES.forEach((name, idx) => {
+            CLASS_COLORS[idx] = COLOR_PALETTE[idx % COLOR_PALETTE.length];
+        });
+        
+        console.log(`Loaded ${CLASS_NAMES.length} classes:`, CLASS_NAMES);
+        
+        extractAnnotations();
+        updateStats();
+        applyFilters();
+    } catch (e) {
+        console.error('Init error:', e);
+        els.plateGrid.innerHTML = `
+            <div class="empty-state">
+                <div class="empty-state-icon">⚠️</div>
+                <h3>Error loading dataset</h3>
+                <p>${e.message}</p>
+            </div>
+        `;
+    } finally {
+        hideLoading();
+    }
+}
+```
+
+## KEY CHANGES:
+✅ Removed plate_old/plate_new class lookup logic (old lines 707-725)
+✅ Removed validation that required plate_old/plate_new classes
+✅ Now loads ALL classes from manifest.config.names
+✅ Dynamically assigns colors using COLOR_PALETTE modulo operator
+✅ Updated call from extractPlates() to extractAnnotations()
+✅ Generic console.log showing count of all classes loaded

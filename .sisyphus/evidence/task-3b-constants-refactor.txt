@@ -1,0 +1,26 @@
+# Task 3b: Constants Refactor Verification
+
+## OLD CONSTANTS REMOVED (lines 640-643)
+Grep for PLATE_OLD_ID, PLATE_NEW_ID, PLATE_OLD_NAME, PLATE_NEW_NAME in constants section:
+RESULT: Zero matches in lines 640-643 (successfully removed)
+
+## NEW DYNAMIC REGISTRY ADDED (lines 640-643)
+$ grep -n 'CLASS_NAMES\|CLASS_COLORS\|COLOR_PALETTE' dataset-visualizer/label-fixer.html
+641:        let CLASS_NAMES = [];     // From manifest.config.names
+642:        let CLASS_COLORS = {};    // classId -> color from COLOR_PALETTE
+643:        const COLOR_PALETTE = ['#e74c3c', '#3498db', '#2ecc71', '#f39c12', '#9b59b6', '#1abc9c', '#e67e22', '#16a085', '#c0392b', '#8e44ad', '#27ae60', '#2980b9', '#f1c40f', '#d35400', '#2c3e50'];
+699:        CLASS_NAMES = state.manifest.config.names || [];
+702:        CLASS_COLORS = {};
+703:        CLASS_NAMES.forEach((name, idx) => {
+704:            CLASS_COLORS[idx] = COLOR_PALETTE[idx % COLOR_PALETTE.length];
+707:        console.log(`Loaded ${CLASS_NAMES.length} classes:`, CLASS_NAMES);
+
+## EXTRACTANNOTATIONS CALL
+$ grep -n 'extractAnnotations' dataset-visualizer/label-fixer.html
+709:                extractAnnotations();
+
+Status: ✅ Constants section refactored
+Status: ✅ init() function updated with dynamic class loading
+Status: ✅ extractAnnotations() called (will be renamed from extractPlates() in Task 3c)
+
+Note: Remaining PLATE_* references in lines 740+ are expected - they will be fixed in Tasks 3c-3g

@@ -637,10 +637,10 @@
 
     <script>
         // Configuration
-        let PLATE_OLD_ID = null;
-        let PLATE_NEW_ID = null;
-        let PLATE_OLD_NAME = 'plate_old';
-        let PLATE_NEW_NAME = 'plate_new';
+        // Dynamic class registry
+        let CLASS_NAMES = [];     // From manifest.config.names
+        let CLASS_COLORS = {};    // classId -> color from COLOR_PALETTE
+        const COLOR_PALETTE = ['#e74c3c', '#3498db', '#2ecc71', '#f39c12', '#9b59b6', '#1abc9c', '#e67e22', '#16a085', '#c0392b', '#8e44ad', '#27ae60', '#2980b9', '#f1c40f', '#d35400', '#2c3e50'];
 
         // State
         const state = {
@@ -695,27 +695,18 @@
             try {
                 await loadManifest();
         
-        // Load plate class IDs from config
-        const config = state.manifest.config || {};
-        const names = config.names || [];
-        const classMap = {};
-        names.forEach((name, idx) => {
-            classMap[name.toLowerCase()] = idx;
+        // Load class names from manifest
+        CLASS_NAMES = state.manifest.config.names || [];
+        
+        // Assign colors dynamically
+        CLASS_COLORS = {};
+        CLASS_NAMES.forEach((name, idx) => {
+            CLASS_COLORS[idx] = COLOR_PALETTE[idx % COLOR_PALETTE.length];
         });
         
-        PLATE_OLD_ID = classMap['plate_old'];
-        PLATE_NEW_ID = classMap['plate_new'];
+        console.log(`Loaded ${CLASS_NAMES.length} classes:`, CLASS_NAMES);
         
-        if (PLATE_OLD_ID === undefined || PLATE_NEW_ID === undefined) {
-            throw new Error('Could not find plate_old or plate_new in dataset config');
-        }
-        
-        PLATE_OLD_NAME = names[PLATE_OLD_ID];
-        PLATE_NEW_NAME = names[PLATE_NEW_ID];
-        
-        console.log(`Loaded plate classes: ${PLATE_OLD_NAME}=${PLATE_OLD_ID}, ${PLATE_NEW_NAME}=${PLATE_NEW_ID}`);
-        
-                extractPlates();
+                extractAnnotations();
                 updateStats();
                 applyFilters();
             } catch (e) {
