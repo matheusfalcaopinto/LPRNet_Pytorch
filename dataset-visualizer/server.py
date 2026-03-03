@@ -1012,7 +1012,7 @@ class APIHandler(SimpleHTTPRequestHandler):
                         "settings": {"conf": conf, "iou": iou, "device": device, "format": save_format},
                         "detections": [
                             {"class": "car", "confidence": 0.92, "x": 0.5, "y": 0.5, "w": 0.3, "h": 0.2, "color": "#6366f1"},
-                            {"class": "plate_new", "confidence": 0.88, "x": 0.6, "y": 0.6, "w": 0.1, "h": 0.05, "color": "#8b5cf6"}
+                            {"class": "object", "confidence": 0.88, "x": 0.6, "y": 0.6, "w": 0.1, "h": 0.05, "color": "#8b5cf6"}
                         ],
                         "outputUrl": None,
                         "downloads": [
