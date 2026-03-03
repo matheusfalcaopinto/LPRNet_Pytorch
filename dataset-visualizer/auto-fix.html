@@ -20,7 +20,7 @@
             --bg-card: #252830; --bg-hover: #2a2d36; --bg-active: #323642;
             --border-subtle: rgba(255, 255, 255, 0.06); --border-default: rgba(255, 255, 255, 0.1);
             --text-primary: #f8fafc; --text-secondary: #94a3b8; --text-tertiary: #64748b;
-            --plate-old: #ec4899; --plate-new: #8b5cf6; --ai-confidence: #06b6d4;
+            --ai-confidence: #06b6d4;
             --radius-sm: 6px; --radius-md: 8px; --radius-lg: 12px; --radius-xl: 16px;
             --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem;
             --space-5: 1.25rem; --space-6: 1.5rem; --space-8: 2rem;
@@ -127,13 +127,11 @@
         .image-box img { width: 100%; height: 100%; object-fit: contain; }
         .image-box-label { position: absolute; top: var(--space-2); left: var(--space-2); background: rgba(0,0,0,0.8); padding: var(--space-1) var(--space-3); border-radius: var(--radius-md); font-size: 0.75rem; font-weight: 600; }
         .crop-preview { aspect-ratio: 16/10; }
-        .plate-crop { aspect-ratio: 4/1; }
+        .annotation-crop { aspect-ratio: 4/1; }
 
         .ai-prediction { background: var(--bg-surface); border-radius: var(--radius-lg); padding: var(--space-4); text-align: center; }
         .ai-label { font-size: 0.75rem; color: var(--text-tertiary); margin-bottom: var(--space-2); }
         .ai-result { font-size: 1.5rem; font-weight: 700; margin-bottom: var(--space-2); }
-        .ai-result.old { color: var(--plate-old); }
-        .ai-result.new { color: var(--plate-new); }
         .ai-confidence { font-size: 1.125rem; color: var(--ai-confidence); font-weight: 600; }
         .ai-match { margin-top: var(--space-3); padding: var(--space-2); border-radius: var(--radius-md); font-size: 0.8125rem; font-weight: 600; }
         .ai-match.correct { background: var(--success-light); color: var(--success); }
@@ -590,7 +588,7 @@
                                 height: ${data.bbox.height * 100}%;"></div>` : ''}
                             <span class="image-box-label">Original with BBox</span>
                         </div>
-                        <div class="image-box plate-crop" style="position: relative; background: var(--bg-hover);">
+                        <div class="image-box annotation-crop" style="position: relative; background: var(--bg-hover);">
                             <img src="${data.cropUrl || data.imageUrl}" alt="Cropped plate"
                                  style="width: 100%; height: 100%; object-fit: contain;"
                                  onerror="this.style.display='none'; this.parentElement.innerHTML='<div style=\\'color: var(--text-tertiary); padding: 10px; font-size: 0.8rem;\\'>Plate crop not available</div>';">
