@@ -647,11 +647,17 @@
             manifest: {},
             images: [],
             plates: [],          // Flattened list of all plates with metadata
+            annotations: [],     // All annotations (replaces plates)
             filteredPlates: [],
+            filteredAnnotations: [],  // Filtered annotations
             selectedPlates: new Set(),
             approvedPlates: new Set(),
             rejectedPlates: new Set(),
             changes: new Map(),  // plateKey -> {from, to}
+            filters: {
+                selectedClasses: new Set(),  // Set of classIds to show
+                searchTerm: ''
+            },
             sortBy: 'name',
             hasChanges: false,
             currentPage: 1,
@@ -773,18 +779,49 @@
         
 
         function updateStats() {
-            let oldCount = 0, newCount = 0, approvedCount = 0;
+            // Count annotations per class
+            const classCounts = {};
+            let approvedCount = 0;
             
-            state.plates.forEach(p => {
-                const currentClass = getCurrentClass(p);
-                if (currentClass === PLATE_OLD_ID) oldCount++;
-                if (currentClass === PLATE_NEW_ID) newCount++;
-                if (state.approvedPlates.has(p.key)) approvedCount++;
+            state.annotations.forEach(ann => {
+                const currentClass = getCurrentClass(ann);
+                classCounts[currentClass] = (classCounts[currentClass] || 0) + 1;
+                if (state.approvedPlates.has(ann.key)) approvedCount++;
             });
             
-            els.countOld.textContent = oldCount;
-            els.countNew.textContent = newCount;
-            els.countPending.textContent = state.plates.length - approvedCount;
+            // Update class-specific stats dynamically
+            const statsContainer = document.querySelector('.stats-grid');
+            if (statsContainer) {
+                // Clear existing class stats (keep first two stat cards)
+                const existingCards = Array.from(statsContainer.querySelectorAll('.stat-card'));
+                if (existingCards.length > 2) {
+                    // Remove old class cards, keep pending/approved
+                    existingCards.slice(0, existingCards.length - 2).forEach(card => card.remove());
+                }
+                
+                // Create stat cards for each class
+                const classCardsHTML = CLASS_NAMES.map((className, classId) => {
+                    const count = classCounts[classId] || 0;
+                    const color = CLASS_COLORS[classId] || '#fff';
+                    return `
+                        <div class="stat-card">
+                            <div class="stat-value" style="color: ${color}">${count}</div>
+                            <div class="stat-label">${className}</div>
+                        </div>
+                    `;
+                }).join('');
+                
+                // Get pending and approved cards
+                const pendingCard = existingCards.find(card => card.textContent.includes('Pending'));
+                const approvedCard = existingCards.find(card => card.textContent.includes('Approved'));
+                
+                // Rebuild stats grid: class cards + pending + approved
+                statsContainer.innerHTML = classCardsHTML + (pendingCard?.outerHTML || '') + (approvedCard?.outerHTML || '');
+            }
+            
+            // Update pending/approved counts
+            const total = state.annotations.length;
+            els.countPending.textContent = total - approvedCount;
             els.countApproved.textContent = approvedCount;
         }
 
@@ -854,28 +891,35 @@
 
         function applyFilters() {
             state.currentPage = 1; // Reset to first page on filter change
-            let filtered = [...state.plates];
+            let filtered = [...state.annotations];
             
-            // Filter by class
-            const classFilter = els.filterClass.value;
-            if (classFilter !== 'all') {
-                filtered = filtered.filter(p => {
-                    const currentClass = getCurrentClass(p);
-                    if (classFilter === 'old') return currentClass === PLATE_OLD_ID;
-                    if (classFilter === 'new') return currentClass === PLATE_NEW_ID;
-                    return true;
+            // Multi-class filter
+            const selectedClasses = state.filters.selectedClasses;
+            if (selectedClasses.size > 0) {
+                filtered = filtered.filter(ann => {
+                    const currentClass = getCurrentClass(ann);
+                    return selectedClasses.has(currentClass);
+                });
+            }
+            
+            // Search term filter
+            const searchTerm = state.filters.searchTerm.toLowerCase();
+            if (searchTerm) {
+                filtered = filtered.filter(ann => {
+                    return ann.imageName.toLowerCase().includes(searchTerm) ||
+                           ann.imagePath.toLowerCase().includes(searchTerm);
                 });
             }
             
             // Filter by AI results (if available)
             const aiFilter = document.getElementById('filterAi')?.value;
             if (aiFilter && aiFilter !== 'all') {
-                filtered = filtered.filter(p => {
-                    if (!p.aiPrediction) return false; // Only show plates with AI predictions
+                filtered = filtered.filter(ann => {
+                    if (!ann.aiPrediction) return false; // Only show annotations with AI predictions
                     
-                    if (aiFilter === 'mismatch') return p.aiPrediction.mismatch;
-                    if (aiFilter === 'match') return !p.aiPrediction.mismatch;
-                    if (aiFilter === 'highconf') return p.aiPrediction.confidence > 0.9;
+                    if (aiFilter === 'mismatch') return ann.aiPrediction.mismatch;
+                    if (aiFilter === 'match') return !ann.aiPrediction.mismatch;
+                    if (aiFilter === 'highconf') return ann.aiPrediction.confidence > 0.9;
                     return true;
                 });
             }
@@ -901,7 +945,7 @@
                 }
             });
             
-            state.filteredPlates = filtered;
+            state.filteredAnnotations = filtered;
             renderPlates();
             updateStats();
         }
