@@ -1753,7 +1753,6 @@ def run_benchmark(settings: dict, dataset_path: Path, manifest_file: Path):
 
 def run_auto_fix(settings, dataset_path):
     """Run AI auto-fix and yield JSON lines for streaming using actual YOLOv8-cls model."""
-    import random
     
     split = settings.get("split", "val")
     conf_threshold = settings.get("confThreshold", 0.8)
@@ -1803,28 +1802,26 @@ def run_auto_fix(settings, dataset_path):
     if split != "all":
         images = [img for img in images if img["split"] == split]
     
-    plate_images = []
+    # Get target class IDs from settings
+    target_class_ids = settings.get("targetClassIds", [])
+    if not target_class_ids:
+        yield json.dumps({"type": "error", "message": "No target class IDs specified in settings"})
+        return
+    
+    # Filter images that have annotations matching target classes
+    target_annotations = []
     for img in images:
-        # Get plate class IDs from manifest
-        plate_ids = get_plate_class_ids(manifest)
-        if not plate_ids:
-            yield json.dumps({"type": "error", "message": "Could not find plate classes in dataset config"})
-            return
-        
-        old_id = plate_ids["old"]
-        new_id = plate_ids["new"]
-        
-        plates = [ann for ann in img.get("annotations", []) 
-                  if ann["classId"] in [old_id, new_id]]
-        if plates:
-            plate_images.append((img, plates))
+        annotations = [ann for ann in img.get("annotations", []) 
+                      if ann["classId"] in target_class_ids]
+        if annotations:
+            target_annotations.append((img, annotations))
     
     # Process all plates (no limit)
-    total = len(plate_images)
+    total = len(target_annotations)
     matches = 0
     mismatches = 0
     
-    for idx, (img, plates) in enumerate(plate_images):
+    for idx, (img, annotations) in enumerate(target_annotations):
         image_path = dataset_path / "images" / img["split"] / img["filename"]
         
         # Load full image once per image (not per plate)
@@ -1836,22 +1833,22 @@ def run_auto_fix(settings, dataset_path):
                 print(f"Error loading image {image_path}: {e}")
                 continue
         
-        for plate in plates:
-            current_class = plate["classId"]
-            is_old = current_class == old_id
+        for ann in annotations:
+            current_class = ann["classId"]
             
-            # Run actual inference on the cropped plate
-            ai_is_old = None
-            ai_conf = 0.0
+            # Run actual inference on the cropped annotation
+            predicted_class_id = None
+            predicted_class_name = None
+            predicted_confidence = 0.0
             
             if full_image and model:
                 try:
                     # Get bbox coordinates
                     img_width, img_height = full_image.size
-                    x_center = plate.get('x', 0.5)
-                    y_center = plate.get('y', 0.5)
-                    width = plate.get('width', 0.5)
-                    height = plate.get('height', 0.5)
+                    x_center = ann.get('x', 0.5)
+                    y_center = ann.get('y', 0.5)
+                    width = ann.get('width', 0.5)
+                    height = ann.get('height', 0.5)
                     
                     # Convert to pixel coordinates
                     x1 = int((x_center - width/2) * img_width)
@@ -1864,11 +1861,11 @@ def run_auto_fix(settings, dataset_path):
                     x2, y2 = min(img_width, x2), min(img_height, y2)
                     
                     if x2 > x1 and y2 > y1:
-                        # Crop the plate
-                        plate_crop = full_image.crop((x1, y1, x2, y2))
+                        # Crop the annotation
+                        annotation_crop = full_image.crop((x1, y1, x2, y2))
                         
                         # Run inference - model returns list of Results objects
-                        results = model(plate_crop, verbose=False)
+                        results = model(annotation_crop, verbose=False)
                         
                         if results and len(results) > 0:
                             result = results[0]
@@ -1878,54 +1875,36 @@ def run_auto_fix(settings, dataset_path):
                                 top_class = int(result.probs.top1)
                                 top_conf = float(result.probs.top1conf)
                                 
-                                # Map class index to old/new
-                                # Handles multiple naming conventions: English, Portuguese, etc.
+                                # Use model's class prediction directly
                                 class_names = model.names if hasattr(model, 'names') else {}
-                                class_name = str(class_names.get(top_class, '')).lower()
+                                predicted_class_id = top_class
+                                predicted_class_name = class_names.get(top_class, f"class_{top_class}")
+                                predicted_confidence = top_conf
                                 
                                 # Debug log for first few predictions
                                 if idx < 10:
-                                    print(f"  Plate {idx}: Image={img['filename']}, LabelClass={current_class}({'old' if is_old else 'new'}), ModelPredicted={top_class}('{class_names.get(top_class)}'), Conf={top_conf:.2f}")
-                                
-                                # Check if this is 'old' class - support multiple naming conventions
-                                # English: 'old', 'plate_old'
-                                # Portuguese: 'antiga', 'antigo' 
-                                OLD_KEYWORDS = ['old', 'antiga', 'antigo', 'plate_old']
-                                NEW_KEYWORDS = ['new', 'mercosul', 'nova', 'novo', 'plate_new']
-                                
-                                ai_is_old = any(kw in class_name for kw in OLD_KEYWORDS)
-                                ai_is_new = any(kw in class_name for kw in NEW_KEYWORDS)
-                                
-                                # Fallback: if neither matched and we have exactly 2 classes,
-                                # assume alphabetical order (0=old, 1=new) which matches ANTIGA/MERCOSUL
-                                if not ai_is_old and not ai_is_new and len(class_names) == 2:
-                                    ai_is_old = (top_class == 0)
-                                
-                                ai_conf = top_conf
-                                
-                                # Extra debug for mismatch detection
-                                if idx < 10:
-                                    print(f"    → class_name='{class_name}', ai_is_old={ai_is_old}, ai_is_new={ai_is_new}, mismatch={is_old != ai_is_old}")
+                                    print(f"  Annotation {idx}: Image={img['filename']}, LabelClass={current_class}, ModelPredicted={predicted_class_id}('{predicted_class_name}'), Conf={predicted_confidence:.2f}")
                             else:
-                                # Fallback: use simulated
-                                ai_is_old = random.random() > 0.5
-                                ai_conf = 0.8
+                                # No probs - inference failed, skip this annotation
+                                print(f"Warning: Inference failed for annotation {ann['id']} - no probs in result")
+                                continue
                         else:
-                            ai_is_old = random.random() > 0.5
-                            ai_conf = 0.8
+                            # No results - inference failed, skip this annotation
+                            print(f"Warning: Inference failed for annotation {ann['id']} - no results")
+                            continue
                     else:
-                        ai_is_old = random.random() > 0.5
-                        ai_conf = 0.8
+                        # Invalid bbox - skip this annotation
+                        print(f"Warning: Invalid bbox for annotation {ann['id']}")
+                        continue
                 except Exception as e:
-                    print(f"Inference error on {img['filename']}: {e}")
-                    ai_is_old = random.random() > 0.5
-                    ai_conf = 0.5
+                    print(f"Inference error on {img['filename']}, annotation {ann['id']}: {e}")
+                    continue
             else:
-                # Fallback to random if no image or model
-                ai_is_old = random.random() > 0.5
-                ai_conf = 0.8
+                # No image or model - skip this annotation
+                print(f"Warning: Skipping annotation {ann['id']} - no image or model loaded")
+                continue
             
-            mismatch = (is_old and not ai_is_old) or (not is_old and ai_is_old)
+            mismatch = (current_class != predicted_class_id)
             
             if mismatch:
                 mismatches += 1
@@ -1933,33 +1912,36 @@ def run_auto_fix(settings, dataset_path):
                 matches += 1
             
             # Build crop URL with bbox parameters
-            bbox = plate
+            bbox = ann
             crop_url = f"/api/crop/{img['split']}/{img['filename']}?x={bbox.get('x', 0.5)}&y={bbox.get('y', 0.5)}&w={bbox.get('width', 0.5)}&h={bbox.get('height', 0.5)}"
             
             result = {
                 "type": "result",
                 "imageId": img["id"],
                 "filename": img["filename"],
-                "plateId": plate["id"],
-                "labelClass": "old" if is_old else "new",
-                "aiClass": "old" if ai_is_old else "new",
-                "aiConf": ai_conf,
+                "annotationId": ann["id"],
+                "labelClassId": current_class,
+                "labelClassName": manifest["config"]["names"][current_class],
+                "aiClassId": predicted_class_id,
+                "aiClassName": predicted_class_name,
+                "aiConf": predicted_confidence,
                 "mismatch": mismatch,
                 "imageUrl": img["imagePath"],
                 "cropUrl": crop_url,
-                "bbox": plate
+                "bbox": ann
             }
             
             if idx % 3 == 0:
                 yield json.dumps({
-                    "type": "plate",
+                    "type": "annotation",
                     "index": idx,
                     "filename": img["filename"],
                     "step": "Cropping and classifying",
                     "imageUrl": img["imagePath"],
                     "cropUrl": crop_url,
-                    "aiClass": "old" if ai_is_old else "new",
-                    "aiConf": ai_conf,
+                    "aiClassId": predicted_class_id,
+                    "aiClassName": predicted_class_name,
+                    "aiConf": predicted_confidence,
                     "mismatch": mismatch
                 })
             
@@ -2012,19 +1994,17 @@ def apply_corrections(corrections, dataset_path):
             lines = f.read().strip().split("\n")
         
         for corr in corrs:
-            plate_id = corr.get("plateId")
-            manifest = DatasetScanner.load_manifest(get_manifest_file())
-            plate_ids = get_plate_class_ids(manifest)
-            if not plate_ids:
+            annotation_id = corr.get("annotationId")
+            new_class_id = corr.get("newClassId")
+            
+            if new_class_id is None:
                 continue
             
-            new_class = plate_ids["old"] if corr.get("aiClass") == "old" else plate_ids["new"]
-            
-            if 0 <= plate_id < len(lines):
-                parts = lines[plate_id].split()
+            if 0 <= annotation_id < len(lines):
+                parts = lines[annotation_id].split()
                 if parts:
-                    parts[0] = str(new_class)
-                    lines[plate_id] = " ".join(parts)
+                    parts[0] = str(new_class_id)
+                    lines[annotation_id] = " ".join(parts)
         
         with open(label_path, "w") as f:
             f.write("\n".join(lines) + "\n")
