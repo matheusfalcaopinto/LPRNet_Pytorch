@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Video Extractor</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet"
+    />
+    <style>
+        :root {
+            --primary-50: #eff6ff; --primary-100: #dbeafe; --primary-200: #bfdbfe;
+            --primary-300: #93c5fd; --primary-400: #60a5fa; --primary-500: #3b82f6;
+            --accent: #6366f1; --accent-hover: #818cf8; --accent-light: rgba(99, 102, 241, 0.15);
+            --success: #10b981; --success-light: rgba(16, 185, 129, 0.15);
+            --warning: #f59e0b; --warning-light: rgba(245, 158, 11, 0.15);
+            --danger: #ef4444; --danger-light: rgba(239, 68, 68, 0.15);
+            --info: #06b6d4; --info-light: rgba(6, 182, 212, 0.15);
+            --bg-base: #0f1115; --bg-elevated: #181a20; --bg-surface: #1f2128;
+            --bg-card: #252830; --bg-hover: #2a2d36; --bg-active: #323642;
+            --border-subtle: rgba(255, 255, 255, 0.06); --border-default: rgba(255, 255, 255, 0.1);
+            --text-primary: #f8fafc; --text-secondary: #94a3b8; --text-tertiary: #64748b;
+            --radius-sm: 6px; --radius-md: 8px; --radius-lg: 12px; --radius-xl: 16px;
+            --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem;
+            --space-5: 1.25rem; --space-6: 1.5rem; --space-8: 2rem;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: "Inter", system-ui, -apple-system, sans-serif;
+            background: var(--bg-base);
+            color: var(--text-primary);
+            min-height: 100vh;
+        }
+
+        .app {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            height: 64px;
+            padding: 0 var(--space-6);
+            background: var(--bg-elevated);
+            border-bottom: 1px solid var(--border-subtle);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: var(--space-3);
+        }
+
+        .logo-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: var(--radius-md);
+            background: var(--bg-surface);
+            display: grid;
+            place-items: center;
+            font-size: 1.2rem;
+        }
+
+        .logo h1 {
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+
+        .logo p {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        .nav-links {
+            display: flex;
+            gap: var(--space-3);
+        }
+
+        .nav-link {
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.9rem;
+            padding: var(--space-2) var(--space-3);
+            border-radius: var(--radius-sm);
+            transition: background 0.2s ease, color 0.2s ease;
+        }
+
+        .nav-link:hover {
+            background: var(--bg-hover);
+            color: var(--text-primary);
+        }
+
+        .nav-link.active {
+            background: var(--accent-light);
+            color: var(--primary-300);
+        }
+
+        .main {
+            flex: 1;
+            display: flex;
+            gap: var(--space-6);
+            padding: var(--space-6);
+        }
+
+        .sidebar {
+            width: 380px;
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-5);
+        }
+
+        .content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-5);
+        }
+
+        .sidebar-section {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            padding: var(--space-5);
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-4);
+        }
+
+        .section-title {
+            font-size: 0.95rem;
+            font-weight: 600;
+        }
+
+        .setting-group {
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-2);
+        }
+
+        .setting-label {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        .setting-input,
+        .setting-select {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-default);
+            border-radius: var(--radius-sm);
+            padding: var(--space-2) var(--space-3);
+            color: var(--text-primary);
+            font-size: 0.9rem;
+        }
+
+        .helper-text {
+            font-size: 0.75rem;
+            color: var(--text-tertiary);
+        }
+
+        .segment-control {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            background: var(--bg-surface);
+            border: 1px solid var(--border-default);
+            border-radius: var(--radius-md);
+            overflow: hidden;
+        }
+
+        .segment-option {
+            padding: var(--space-2) var(--space-3);
+            text-align: center;
+            cursor: pointer;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            transition: background 0.2s ease, color 0.2s ease;
+        }
+
+        .segment-option.active {
+            background: var(--accent-light);
+            color: var(--primary-300);
+        }
+
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: var(--space-3);
+        }
+
+        .slider {
+            flex: 1;
+        }
+
+        .slider-value {
+            min-width: 48px;
+            text-align: right;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        .btn {
+            border: none;
+            border-radius: var(--radius-md);
+            padding: var(--space-2) var(--space-3);
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: transform 0.2s ease, opacity 0.2s ease, background 0.2s ease;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-primary {
+            background: var(--primary-500);
+            color: #fff;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: var(--primary-400);
+        }
+
+        .btn-success {
+            background: var(--success);
+            color: #fff;
+        }
+
+        .btn-danger {
+            background: var(--danger);
+            color: #fff;
+        }
+
+        .btn-block {
+            width: 100%;
+        }
+
+        .model-status {
+            display: flex;
+            gap: var(--space-3);
+            align-items: center;
+            padding: var(--space-3);
+            border-radius: var(--radius-md);
+            background: var(--bg-surface);
+            border: 1px solid var(--border-default);
+        }
+
+        .model-status.loaded {
+            border-color: var(--success);
+            background: var(--success-light);
+        }
+
+        .model-status-icon {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: var(--bg-card);
+            display: grid;
+            place-items: center;
+            font-size: 1rem;
+        }
+
+        .model-status-title {
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+
+        .model-status-desc {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+
+        .content-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: var(--space-4);
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            padding: var(--space-4) var(--space-5);
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: var(--space-2);
+            font-size: 0.9rem;
+        }
+
+        .status-indicator span {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .status-indicator.idle span {
+            background: var(--text-tertiary);
+        }
+
+        .status-indicator.running span {
+            background: var(--info);
+            animation: blink 1s infinite;
+        }
+
+        .status-indicator.done span {
+            background: var(--success);
+        }
+
+        .status-indicator.error span {
+            background: var(--danger);
+        }
+
+        .content-stats {
+            display: flex;
+            gap: var(--space-3);
+            flex-wrap: wrap;
+        }
+
+        .stat-pill {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-default);
+            border-radius: 999px;
+            padding: var(--space-2) var(--space-3);
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        .progress-section {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            padding: var(--space-4) var(--space-5);
+            display: none;
+            flex-direction: column;
+            gap: var(--space-4);
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            border-radius: 999px;
+            background: var(--bg-surface);
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--accent), var(--info));
+            transition: width 0.2s ease;
+        }
+
+        .progress-meta {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        .metric-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: var(--space-3);
+        }
+
+        .metric-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-default);
+            border-radius: var(--radius-md);
+            padding: var(--space-3);
+        }
+
+        .metric-label {
+            font-size: 0.75rem;
+            color: var(--text-tertiary);
+        }
+
+        .metric-value {
+            font-size: 1rem;
+            font-weight: 600;
+        }
+
+        .log-console {
+            background: #0b0d11;
+            border: 1px solid var(--border-default);
+            border-radius: var(--radius-lg);
+            padding: var(--space-4);
+            font-family: "JetBrains Mono", monospace;
+            max-height: 250px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-2);
+        }
+
+        .log-line {
+            font-size: 0.75rem;
+            line-height: 1.4;
+        }
+
+        .log-line.info {
+            color: var(--text-primary);
+        }
+
+        .log-line.success {
+            color: var(--success);
+        }
+
+        .log-line.warning {
+            color: var(--warning);
+        }
+
+        .log-line.error {
+            color: var(--danger);
+        }
+
+        .preview-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: var(--space-4);
+        }
+
+        .preview-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .preview-thumb {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .preview-overlay {
+            padding: var(--space-3);
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .preview-name {
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .preview-meta {
+            font-size: 11px;
+            color: var(--text-secondary);
+        }
+
+        .preview-labels {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            margin-top: 2px;
+        }
+
+        .preview-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 6px;
+            border-radius: 999px;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-default);
+            font-size: 10px;
+            color: var(--text-secondary);
+        }
+
+        .preview-info {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        .empty-preview {
+            background: var(--bg-card);
+            border: 1px dashed var(--border-default);
+            border-radius: var(--radius-lg);
+            padding: var(--space-6);
+            text-align: center;
+            color: var(--text-tertiary);
+            font-size: 0.9rem;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <header class="header">
+            <div class="logo">
+                <div class="logo-icon">🎬</div>
+                <div>
+                    <h1>Video Extractor</h1>
+                    <p>Extract Detection Frames from Video</p>
+                </div>
+            </div>
+        </header>
+
+        <main class="main">
+            <aside class="sidebar">
+                <section class="sidebar-section">
+                    <h2 class="section-title">Model</h2>
+                    <div class="segment-control">
+                        <button class="segment-option active" data-model="florence2">Florence2</button>
+                        <button class="segment-option" data-model="yolo">YOLO</button>
+                    </div>
+                    <div class="setting-group" id="florence-variant-group">
+                        <label class="setting-label" for="florence-variant">Florence2 Variant</label>
+                        <select id="florence-variant" class="setting-select">
+                            <option value="florence-2-base-ft">florence-2-base-ft</option>
+                            <option value="florence-2-large-ft">florence-2-large-ft</option>
+                            <option value="florence-2-base">florence-2-base</option>
+                            <option value="florence-2-large">florence-2-large</option>
+                        </select>
+                    </div>
+                    <div class="setting-group" id="florence-task-group">
+                        <label class="setting-label" for="florence-task">Task</label>
+                        <select id="florence-task" class="setting-select">
+                            <option value="od">od</option>
+                            <option value="open_vocab">open_vocab</option>
+                            <option value="phrase_grounding">phrase_grounding</option>
+                        </select>
+                    </div>
+                    <div class="setting-group" id="florence-text-group" style="display: none;">
+                        <label class="setting-label" for="florence-text">Text Prompt</label>
+                        <input id="florence-text" class="setting-input" placeholder="Describe targets" />
+                    </div>
+                    <div class="setting-group" id="yolo-path-group" style="display: none;">
+                        <label class="setting-label" for="yolo-path">YOLO Model Path</label>
+                        <input id="yolo-path" class="setting-input" placeholder="/path/to/model.pt" />
+                    </div>
+                    <div class="setting-group" style="display: flex; gap: var(--space-2); flex-direction: row;">
+                        <button class="btn btn-primary" id="load-model">Load Model</button>
+                        <button class="btn btn-danger" id="unload-model">Unload Model</button>
+                    </div>
+                    <div class="model-status" id="model-status">
+                        <div class="model-status-icon" id="model-status-icon">⏳</div>
+                        <div>
+                            <div class="model-status-title" id="model-status-title">Model not loaded</div>
+                            <div class="model-status-desc" id="model-status-desc">Select a model and load.</div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="sidebar-section">
+                    <h2 class="section-title">Video Input</h2>
+                    <div class="setting-group">
+                        <label class="setting-label" for="video-dir">Video Directory</label>
+                        <input id="video-dir" class="setting-input" placeholder="/path/to/videos" />
+                        <span class="helper-text">Directory to scan recursively for video files (.mp4, .avi, .mov, .mkv, .webm, .flv)</span>
+                    </div>
+                </section>
+
+                <section class="sidebar-section">
+                    <h2 class="section-title">Output</h2>
+                    <div class="setting-group">
+                        <label class="setting-label" for="output-dir">Output Directory</label>
+                        <input id="output-dir" class="setting-input" placeholder="/path/to/output" />
+                        <span class="helper-text">Directory where extracted frame images will be saved</span>
+                    </div>
+                </section>
+
+                <section class="sidebar-section">
+                    <h2 class="section-title">Settings</h2>
+                    <div class="setting-group">
+                        <label class="setting-label">Confidence Threshold</label>
+                        <div class="slider-container">
+                            <input type="range" id="conf-threshold" class="slider" min="0" max="1" step="0.05" value="0.25" />
+                            <div class="slider-value" id="conf-value">0.25</div>
+                        </div>
+                    </div>
+                    <div class="setting-group">
+                        <label class="setting-label">Extract every N frames</label>
+                        <div class="slider-container">
+                            <input type="range" id="frame-interval" class="slider" min="1" max="120" step="1" value="30" />
+                            <div class="slider-value" id="interval-value">30</div>
+                        </div>
+                    </div>
+                    <div class="setting-group">
+                        <label class="setting-label">JPEG Quality</label>
+                        <div class="slider-container">
+                            <input type="range" id="jpeg-quality" class="slider" min="50" max="100" step="5" value="95" />
+                            <div class="slider-value" id="jpeg-value">95</div>
+                        </div>
+                    </div>
+                    <div class="setting-group" id="iou-group" style="display: none;">
+                        <label class="setting-label">IOU Threshold</label>
+                        <div class="slider-container">
+                            <input type="range" id="iou-threshold" class="slider" min="0" max="1" step="0.05" value="0.45" />
+                            <div class="slider-value" id="iou-value">0.45</div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="sidebar-section">
+                    <h2 class="section-title">Actions</h2>
+                    <button class="btn btn-primary btn-block" id="start-btn" disabled>Start Extraction</button>
+                    <button class="btn btn-danger btn-block" id="stop-btn" style="display: none;">Stop</button>
+                </section>
+            </aside>
+
+            <section class="content">
+                <div class="content-header">
+                    <div class="status-indicator idle" id="status-indicator">
+                        <span></span>
+                        <div id="status-text">Idle</div>
+                    </div>
+                    <div class="content-stats">
+                        <div class="stat-pill" id="files-pill">Files: 0/0</div>
+                        <div class="stat-pill" id="frames-pill">Frames saved: 0</div>
+                        <div class="stat-pill" id="detections-pill">Detections: 0</div>
+                    </div>
+                </div>
+
+                <div class="progress-section" id="progress-section">
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progress-fill"></div>
+                    </div>
+                    <div class="progress-meta">
+                        <span id="progress-percent">0%</span>
+                        <span id="current-file">Waiting for files...</span>
+                    </div>
+                    <div class="metric-grid">
+                        <div class="metric-card">
+                            <div class="metric-label">Frames Sampled</div>
+                            <div class="metric-value" id="frames-sampled">0</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-label">Frames Saved</div>
+                            <div class="metric-value" id="frames-saved">0</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-label">Total Detections</div>
+                            <div class="metric-value" id="total-detections">0</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-label">Current FPS</div>
+                            <div class="metric-value" id="current-fps">0</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="log-console" id="log-console"></div>
+
+                <div class="preview-grid" id="preview-grid">
+                    <div class="empty-preview" id="empty-preview">No extracted frames yet. Start extraction to see results.</div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        const state = {
+            modelLoaded: false,
+            modelType: 'florence2',
+            videoDir: '',
+            outputDir: '',
+            isRunning: false,
+            stats: { framesProcessed: 0, framesSaved: 0, totalDetections: 0, fps: 0 },
+            previews: [],
+        };
+
+        const elements = {
+            modelToggle: document.querySelectorAll('.segment-option'),
+            florenceVariant: document.getElementById('florence-variant'),
+            florenceTask: document.getElementById('florence-task'),
+            florenceTextGroup: document.getElementById('florence-text-group'),
+            florenceText: document.getElementById('florence-text'),
+            yoloPathGroup: document.getElementById('yolo-path-group'),
+            yoloPath: document.getElementById('yolo-path'),
+            loadModel: document.getElementById('load-model'),
+            unloadModel: document.getElementById('unload-model'),
+            modelStatus: document.getElementById('model-status'),
+            modelStatusIcon: document.getElementById('model-status-icon'),
+            modelStatusTitle: document.getElementById('model-status-title'),
+            modelStatusDesc: document.getElementById('model-status-desc'),
+            videoDir: document.getElementById('video-dir'),
+            outputDir: document.getElementById('output-dir'),
+            confThreshold: document.getElementById('conf-threshold'),
+            confValue: document.getElementById('conf-value'),
+            frameInterval: document.getElementById('frame-interval'),
+            intervalValue: document.getElementById('interval-value'),
+            jpegQuality: document.getElementById('jpeg-quality'),
+            jpegValue: document.getElementById('jpeg-value'),
+            iouGroup: document.getElementById('iou-group'),
+            iouThreshold: document.getElementById('iou-threshold'),
+            iouValue: document.getElementById('iou-value'),
+            startBtn: document.getElementById('start-btn'),
+            stopBtn: document.getElementById('stop-btn'),
+            statusIndicator: document.getElementById('status-indicator'),
+            statusText: document.getElementById('status-text'),
+            filesPill: document.getElementById('files-pill'),
+            framesPill: document.getElementById('frames-pill'),
+            detectionsPill: document.getElementById('detections-pill'),
+            progressSection: document.getElementById('progress-section'),
+            progressFill: document.getElementById('progress-fill'),
+            progressPercent: document.getElementById('progress-percent'),
+            currentFile: document.getElementById('current-file'),
+            framesSampled: document.getElementById('frames-sampled'),
+            framesSaved: document.getElementById('frames-saved'),
+            totalDetections: document.getElementById('total-detections'),
+            currentFps: document.getElementById('current-fps'),
+            logConsole: document.getElementById('log-console'),
+            previewGrid: document.getElementById('preview-grid'),
+            emptyPreview: document.getElementById('empty-preview'),
+        };
+
+        let activeController = null;
+
+        const updateStartButton = () => {
+            const ready = state.modelLoaded && state.videoDir.trim() !== '' && state.outputDir.trim() !== '';
+            elements.startBtn.disabled = !ready || state.isRunning;
+        };
+
+        const setStatus = (status, text) => {
+            elements.statusIndicator.className = `status-indicator ${status}`;
+            elements.statusText.textContent = text;
+        };
+
+        const addLog = (message, level = 'info') => {
+            const line = document.createElement('div');
+            line.className = `log-line ${level}`;
+            line.textContent = message;
+            elements.logConsole.appendChild(line);
+            elements.logConsole.scrollTop = elements.logConsole.scrollHeight;
+        };
+
+        const renderPreviews = () => {
+            elements.previewGrid.innerHTML = '';
+            if (state.previews.length === 0) {
+                elements.previewGrid.appendChild(elements.emptyPreview);
+                return;
+            }
+            state.previews.forEach((preview) => {
+                const card = document.createElement('div');
+                card.className = 'preview-card';
+
+                if (preview.thumbnail) {
+                    const img = document.createElement('img');
+                    img.className = 'preview-thumb';
+                    img.src = `data:image/jpeg;base64,${preview.thumbnail}`;
+                    img.alt = preview.filename;
+                    card.appendChild(img);
+                }
+
+                const overlay = document.createElement('div');
+                overlay.className = 'preview-overlay';
+
+                const title = document.createElement('div');
+                title.className = 'preview-name';
+                title.textContent = preview.filename;
+
+                const meta = document.createElement('div');
+                meta.className = 'preview-meta';
+                meta.textContent = `${preview.detections} detection${preview.detections !== 1 ? 's' : ''} · ${preview.source}`;
+
+                const labelsDiv = document.createElement('div');
+                labelsDiv.className = 'preview-labels';
+                preview.labels.forEach((label) => {
+                    const badge = document.createElement('span');
+                    badge.className = 'preview-badge';
+                    badge.textContent = label;
+                    labelsDiv.appendChild(badge);
+                });
+
+                overlay.appendChild(title);
+                overlay.appendChild(meta);
+                overlay.appendChild(labelsDiv);
+                card.appendChild(overlay);
+                elements.previewGrid.appendChild(card);
+            });
+        };
+
+        const updateStats = () => {
+            elements.framesPill.textContent = `Frames saved: ${state.stats.framesSaved}`;
+            elements.detectionsPill.textContent = `Detections: ${state.stats.totalDetections}`;
+            elements.framesSaved.textContent = state.stats.framesSaved;
+            elements.totalDetections.textContent = state.stats.totalDetections;
+            elements.currentFps.textContent = state.stats.fps.toFixed(1);
+        };
+
+        const updateModelStatus = (loaded, modelId = '', device = '') => {
+            state.modelLoaded = loaded;
+            elements.modelStatus.classList.toggle('loaded', loaded);
+            elements.modelStatusIcon.textContent = loaded ? '✅' : '⚠️';
+            elements.modelStatusTitle.textContent = loaded ? 'Model loaded' : 'Model not loaded';
+            elements.modelStatusDesc.textContent = loaded
+                ? `${state.modelType.toUpperCase()} ${modelId} (${device || 'auto'})`
+                : 'Select a model and load.';
+            updateStartButton();
+        };
+
+        const handleStreamEvent = (event) => {
+            if (event.type === 'log') {
+                addLog(event.message, event.level);
+            }
+            if (event.type === 'processing_file') {
+                elements.currentFile.textContent = `Processing: ${event.filename}`;
+                elements.filesPill.textContent = `Files: ${event.index + 1}/${event.total}`;
+            }
+            if (event.type === 'frame') {
+                state.stats.framesProcessed += 1;
+                state.stats.framesSaved += 1;
+                state.stats.totalDetections += event.detections || 0;
+                const preview = {
+                    filename: event.filename,
+                    detections: event.detections || 0,
+                    labels: event.labels || [],
+                    source: event.source || 'unknown',
+                    thumbnail: event.thumbnail || '',
+                };
+                state.previews.unshift(preview);
+                if (state.previews.length > 50) {
+                    state.previews = state.previews.slice(0, 50);
+                }
+                renderPreviews();
+                updateStats();
+            }
+            if (event.type === 'progress') {
+                const percentage = event.current_file_progress || 0;
+                elements.progressFill.style.width = `${percentage}%`;
+                elements.progressPercent.textContent = `${percentage.toFixed(1)}%`;
+                elements.framesSampled.textContent = event.frames_sampled || 0;
+                elements.framesSaved.textContent = event.frames_saved || 0;
+                elements.totalDetections.textContent = event.total_detections || 0;
+                elements.filesPill.textContent = `Files: ${event.files_done}/${event.files_total}`;
+            }
+            if (event.type === 'file_complete') {
+                addLog(`Completed ${event.filename} in ${event.elapsed_sec}s`, 'success');
+            }
+            if (event.type === 'complete') {
+                const skipped = event.frames_skipped || 0;
+                const msg = skipped > 0
+                    ? `Complete: ${event.frames_saved} frames saved, ${skipped} skipped (no detections) to ${event.output_dir}`
+                    : `Complete: ${event.frames_saved} frames saved to ${event.output_dir}`;
+                addLog(msg, 'success');
+                state.stats.framesSaved = event.frames_saved || 0;
+                state.stats.totalDetections = event.total_detections || 0;
+                updateStats();
+                finishRun('done', 'Done');
+            }
+        };
+
+        const finishRun = (status, message) => {
+            state.isRunning = false;
+            elements.stopBtn.style.display = 'none';
+            elements.progressSection.style.display = 'none';
+            setStatus(status, message);
+            updateStartButton();
+            activeController = null;
+        };
+
+        const fetchModelStatus = async () => {
+            try {
+                const response = await fetch('/api/model/status');
+                if (!response.ok) throw new Error('Failed to load model status');
+                const data = await response.json();
+                const modelStatus = data[state.modelType] || { loaded: false };
+                updateModelStatus(!!modelStatus.loaded, modelStatus.model_id || '', modelStatus.device || 'auto');
+            } catch (error) {
+                addLog(error.message, 'error');
+                updateModelStatus(false);
+            }
+        };
+
+        const getSettings = () => ({
+            video_dir: state.videoDir,
+            output_dir: state.outputDir,
+            model_type: state.modelType,
+            task_key: state.modelType === 'florence2' ? elements.florenceTask.value : 'od',
+            text_input: state.modelType === 'florence2' ? elements.florenceText.value.trim() : '',
+            conf_threshold: Number(elements.confThreshold.value),
+            iou_threshold: Number(elements.iouThreshold.value),
+            frame_interval: Number(elements.frameInterval.value),
+            jpeg_quality: Number(elements.jpegQuality.value),
+        });
+
+        const startExtraction = async () => {
+            if (state.isRunning) return;
+            state.isRunning = true;
+            setStatus('running', 'Running');
+            elements.progressSection.style.display = 'flex';
+            elements.stopBtn.style.display = 'block';
+            elements.startBtn.disabled = true;
+            addLog('Starting extraction...', 'info');
+            state.stats = { framesProcessed: 0, framesSaved: 0, totalDetections: 0, fps: 0 };
+            elements.progressFill.style.width = '0%';
+            elements.progressPercent.textContent = '0%';
+
+            const settings = getSettings();
+            activeController = new AbortController();
+
+            try {
+                const response = await fetch('/api/extractor/start', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(settings),
+                    signal: activeController.signal,
+                });
+                if (!response.ok) throw new Error('Request failed');
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split('\n');
+                    buffer = lines.pop();
+                    for (const line of lines) {
+                        if (!line.trim()) continue;
+                        const event = JSON.parse(line);
+                        handleStreamEvent(event);
+                    }
+                }
+            } catch (error) {
+                if (error.name === 'AbortError') {
+                    addLog('Extraction stopped by user.', 'warning');
+                    finishRun('idle', 'Stopped');
+                    return;
+                }
+                addLog(error.message, 'error');
+                finishRun('error', 'Error');
+            }
+        };
+
+        elements.modelToggle.forEach((button) => {
+            button.addEventListener('click', () => {
+                elements.modelToggle.forEach((btn) => btn.classList.remove('active'));
+                button.classList.add('active');
+                state.modelType = button.dataset.model;
+                elements.yoloPathGroup.style.display = state.modelType === 'yolo' ? 'flex' : 'none';
+                elements.florenceVariant.parentElement.style.display = state.modelType === 'florence2' ? 'flex' : 'none';
+                elements.florenceTask.parentElement.style.display = state.modelType === 'florence2' ? 'flex' : 'none';
+                elements.iouGroup.style.display = state.modelType === 'yolo' ? 'flex' : 'none';
+                elements.florenceTextGroup.style.display = ['open_vocab', 'phrase_grounding'].includes(elements.florenceTask.value) && state.modelType === 'florence2' ? 'flex' : 'none';
+                fetchModelStatus();
+            });
+        });
+
+        elements.florenceTask.addEventListener('change', () => {
+            const showPrompt = ['open_vocab', 'phrase_grounding'].includes(elements.florenceTask.value);
+            elements.florenceTextGroup.style.display = showPrompt ? 'flex' : 'none';
+        });
+
+        elements.videoDir.addEventListener('input', (event) => {
+            state.videoDir = event.target.value;
+            updateStartButton();
+        });
+
+        elements.outputDir.addEventListener('input', (event) => {
+            state.outputDir = event.target.value;
+            updateStartButton();
+        });
+
+        elements.confThreshold.addEventListener('input', () => {
+            elements.confValue.textContent = Number(elements.confThreshold.value).toFixed(2);
+        });
+
+        elements.frameInterval.addEventListener('input', () => {
+            elements.intervalValue.textContent = elements.frameInterval.value;
+        });
+
+        elements.jpegQuality.addEventListener('input', () => {
+            elements.jpegValue.textContent = elements.jpegQuality.value;
+        });
+
+        elements.iouThreshold.addEventListener('input', () => {
+            elements.iouValue.textContent = Number(elements.iouThreshold.value).toFixed(2);
+        });
+
+        elements.loadModel.addEventListener('click', async () => {
+            const modelKey = state.modelType === 'florence2' ? elements.florenceVariant.value : elements.yoloPath.value.trim();
+            if (!modelKey) {
+                addLog('Please provide a model path or select a variant.', 'warning');
+                return;
+            }
+            try {
+                const response = await fetch('/api/model/load', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        modelType: state.modelType,
+                        modelKey,
+                        device: 'auto',
+                    }),
+                });
+                if (!response.ok) throw new Error('Failed to load model');
+                const data = await response.json();
+                updateModelStatus(true, data.model || modelKey, data.device || 'auto');
+                addLog('Model loaded successfully.', 'success');
+            } catch (error) {
+                addLog(error.message, 'error');
+                updateModelStatus(false);
+            }
+        });
+
+        elements.unloadModel.addEventListener('click', async () => {
+            try {
+                const response = await fetch('/api/model/unload', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ modelType: state.modelType }),
+                });
+                if (!response.ok) throw new Error('Failed to unload model');
+                updateModelStatus(false);
+                addLog('Model unloaded.', 'warning');
+            } catch (error) {
+                addLog(error.message, 'error');
+            }
+        });
+
+        elements.startBtn.addEventListener('click', startExtraction);
+
+        elements.stopBtn.addEventListener('click', () => {
+            if (activeController) {
+                activeController.abort();
+            }
+        });
+
+        window.addEventListener('load', () => {
+            elements.logConsole.innerHTML = '';
+            addLog('Ready to extract frames.', 'info');
+            fetchModelStatus();
+            renderPreviews();
+        });
+    </script>
+    <script src="/shared-nav.js"></script>
+</body>
+</html>

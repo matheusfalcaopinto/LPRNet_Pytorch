@@ -1,0 +1,1611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Auto Labeler</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet"
+    />
+    <style>
+        :root {
+            --primary-50: #eff6ff; --primary-100: #dbeafe; --primary-200: #bfdbfe;
+            --primary-300: #93c5fd; --primary-400: #60a5fa; --primary-500: #3b82f6;
+            --accent: #6366f1; --accent-hover: #818cf8; --accent-light: rgba(99, 102, 241, 0.15);
+            --success: #10b981; --success-light: rgba(16, 185, 129, 0.15);
+            --warning: #f59e0b; --warning-light: rgba(245, 158, 11, 0.15);
+            --danger: #ef4444; --danger-light: rgba(239, 68, 68, 0.15);
+            --info: #06b6d4; --info-light: rgba(6, 182, 212, 0.15);
+            --bg-base: #0f1115; --bg-elevated: #181a20; --bg-surface: #1f2128;
+            --bg-card: #252830; --bg-hover: #2a2d36; --bg-active: #323642;
+            --border-subtle: rgba(255, 255, 255, 0.06); --border-default: rgba(255, 255, 255, 0.1);
+            --text-primary: #f8fafc; --text-secondary: #94a3b8; --text-tertiary: #64748b;
+            --radius-sm: 6px; --radius-md: 8px; --radius-lg: 12px; --radius-xl: 16px;
+            --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem;
+            --space-5: 1.25rem; --space-6: 1.5rem; --space-8: 2rem;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: "Inter", sans-serif;
+            background: var(--bg-base);
+            color: var(--text-primary);
+        }
+
+        .app {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            height: 64px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 var(--space-6);
+            background: var(--bg-elevated);
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: var(--space-3);
+        }
+
+        .logo-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: var(--radius-md);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--accent-light);
+            font-size: 20px;
+        }
+
+        .logo h1 {
+            margin: 0;
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .logo p {
+            margin: 2px 0 0;
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .nav-links {
+            display: flex;
+            gap: var(--space-3);
+        }
+
+        .nav-link {
+            color: var(--text-secondary);
+            text-decoration: none;
+            padding: 6px 10px;
+            border-radius: var(--radius-sm);
+            font-size: 13px;
+            transition: all 0.2s ease;
+        }
+
+        .nav-link:hover {
+            background: var(--bg-hover);
+            color: var(--text-primary);
+        }
+
+        .nav-link.active {
+            background: var(--accent-light);
+            color: var(--primary-200);
+        }
+
+        .main {
+            flex: 1;
+            display: flex;
+            gap: var(--space-6);
+            padding: var(--space-6);
+        }
+
+        .sidebar {
+            width: 380px;
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-6);
+        }
+
+        .content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-6);
+        }
+
+        .sidebar-section {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            padding: var(--space-5);
+        }
+
+        .section-title {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: var(--space-4);
+        }
+
+        .setting-group {
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-2);
+            margin-bottom: var(--space-4);
+        }
+
+        .setting-label {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .setting-input,
+        .setting-select {
+            background: var(--bg-card);
+            border: 1px solid var(--border-default);
+            border-radius: var(--radius-sm);
+            padding: 10px 12px;
+            color: var(--text-primary);
+            font-size: 13px;
+            outline: none;
+        }
+
+        .setting-input::placeholder {
+            color: var(--text-tertiary);
+        }
+
+        .segment-control {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: var(--space-2);
+            margin-bottom: var(--space-4);
+        }
+
+        .segment-option {
+            position: relative;
+        }
+
+        .segment-option input {
+            position: absolute;
+            opacity: 0;
+        }
+
+        .segment-option label {
+            display: block;
+            padding: 8px 12px;
+            text-align: center;
+            background: var(--bg-card);
+            border: 1px solid var(--border-default);
+            border-radius: var(--radius-sm);
+            color: var(--text-secondary);
+            font-size: 12px;
+            cursor: pointer;
+        }
+
+        .segment-option input:checked + label {
+            background: var(--accent-light);
+            color: var(--primary-200);
+            border-color: var(--accent);
+        }
+
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: var(--space-3);
+        }
+
+        .slider {
+            flex: 1;
+        }
+
+        .slider-value {
+            font-size: 12px;
+            color: var(--text-secondary);
+            min-width: 70px;
+            text-align: right;
+        }
+
+        .btn {
+            border: none;
+            border-radius: var(--radius-sm);
+            padding: 10px 12px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .btn-primary {
+            background: var(--primary-500);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: var(--primary-400);
+        }
+
+        .btn-success {
+            background: var(--success);
+            color: white;
+        }
+
+        .btn-danger {
+            background: var(--danger);
+            color: white;
+        }
+
+        .btn-block {
+            width: 100%;
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .model-status {
+            margin-top: var(--space-4);
+            padding: var(--space-3);
+            border-radius: var(--radius-md);
+            background: var(--bg-card);
+            border: 1px solid var(--border-default);
+            display: flex;
+            gap: var(--space-3);
+            align-items: center;
+        }
+
+        .model-status.loaded {
+            border-color: var(--success);
+        }
+
+        .model-status-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: var(--radius-md);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--bg-hover);
+            font-size: 16px;
+        }
+
+        .model-status.loaded .model-status-icon {
+            background: var(--success-light);
+            color: var(--success);
+        }
+
+        .model-status-title {
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .model-status-desc {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .content-header {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            padding: var(--space-5);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: var(--space-5);
+        }
+
+        .project-status {
+            display: flex;
+            align-items: center;
+            gap: var(--space-3);
+        }
+
+        .status-indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 999px;
+            background: var(--text-tertiary);
+        }
+
+        .status-indicator.running {
+            background: var(--warning);
+            animation: blink 1s infinite;
+        }
+
+        .status-indicator.done {
+            background: var(--success);
+        }
+
+        .status-indicator.error {
+            background: var(--danger);
+        }
+
+        .project-status h2 {
+            margin: 0;
+            font-size: 18px;
+        }
+
+        .project-status p {
+            margin: 4px 0 0;
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .content-stats {
+            display: flex;
+            gap: var(--space-3);
+        }
+
+        .stat-pill {
+            background: var(--bg-card);
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-size: 12px;
+            color: var(--text-secondary);
+            border: 1px solid var(--border-default);
+        }
+
+        .progress-section {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            padding: var(--space-5);
+            display: none;
+            flex-direction: column;
+            gap: var(--space-4);
+        }
+
+        .progress-section.visible {
+            display: flex;
+        }
+
+        .progress-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .progress-bar {
+            height: 10px;
+            border-radius: 999px;
+            background: var(--bg-card);
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--accent), var(--info));
+            position: relative;
+        }
+
+        .progress-fill::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background-image: linear-gradient(
+                45deg,
+                rgba(255, 255, 255, 0.2) 25%,
+                transparent 25%,
+                transparent 50%,
+                rgba(255, 255, 255, 0.2) 50%,
+                rgba(255, 255, 255, 0.2) 75%,
+                transparent 75%,
+                transparent
+            );
+            background-size: 20px 20px;
+            animation: progressStripe 1.2s linear infinite;
+            opacity: 0.4;
+        }
+
+        .metric-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: var(--space-4);
+        }
+
+        .metric-card {
+            background: var(--bg-card);
+            border-radius: var(--radius-md);
+            padding: var(--space-4);
+            border: 1px solid var(--border-default);
+        }
+
+        .metric-label {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .metric-value {
+            font-size: 18px;
+            font-weight: 600;
+            margin-top: var(--space-2);
+        }
+
+        .log-console {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            padding: var(--space-4);
+            font-family: "JetBrains Mono", monospace;
+            max-height: 250px;
+            overflow-y: auto;
+            font-size: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .log-line {
+            color: var(--text-secondary);
+        }
+
+        .log-line.info { color: var(--info); }
+        .log-line.success { color: var(--success); }
+        .log-line.warning { color: var(--warning); }
+        .log-line.error { color: var(--danger); }
+
+        .preview-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: var(--space-4);
+        }
+
+        .preview-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .preview-thumb {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .preview-info {
+            padding: var(--space-3);
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .preview-name {
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .preview-meta {
+            font-size: 11px;
+            color: var(--text-secondary);
+        }
+
+        .preview-labels {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            margin-top: 2px;
+        }
+
+        .preview-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 6px;
+            border-radius: 999px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-default);
+            font-size: 10px;
+            color: var(--text-secondary);
+        }
+
+        .placeholder {
+            text-align: center;
+            color: var(--text-tertiary);
+            padding: var(--space-6);
+            border: 1px dashed var(--border-default);
+            border-radius: var(--radius-lg);
+        }
+
+        .project-list {
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-3);
+            max-height: 220px;
+            overflow-y: auto;
+        }
+
+        .project-item {
+            padding: var(--space-3);
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border-default);
+            background: var(--bg-card);
+            cursor: pointer;
+        }
+
+        .project-item.active {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 1px var(--accent-light);
+        }
+
+        .project-name {
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .project-meta {
+            font-size: 12px;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            gap: var(--space-2);
+            margin-top: var(--space-1);
+        }
+
+        .badge {
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: var(--bg-hover);
+            color: var(--text-secondary);
+        }
+
+        .badge.success {
+            background: var(--success-light);
+            color: var(--success);
+        }
+
+        .badge.warning {
+            background: var(--warning-light);
+            color: var(--warning);
+        }
+
+        .badge.info {
+            background: var(--info-light);
+            color: var(--info);
+        }
+
+        .tag-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: var(--space-2);
+        }
+
+        .tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 8px;
+            border-radius: 999px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-default);
+            font-size: 12px;
+        }
+
+        .tag button {
+            border: none;
+            background: transparent;
+            color: var(--text-tertiary);
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .mapping-list {
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-2);
+        }
+
+        .mapping-row {
+            display: grid;
+            grid-template-columns: 1fr 24px 1fr 32px;
+            align-items: center;
+            gap: var(--space-2);
+        }
+
+        .mapping-row span {
+            text-align: center;
+            color: var(--text-tertiary);
+        }
+
+        .discovered-labels {
+            background: var(--bg-card);
+            border: 1px solid var(--border-default);
+            border-radius: var(--radius-md);
+            padding: var(--space-3);
+            margin-top: var(--space-2);
+        }
+
+        .discovered-labels .dl-header {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-bottom: var(--space-2);
+        }
+
+        .discovered-labels .dl-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 4px 8px;
+            border-radius: var(--radius-sm);
+            font-size: 13px;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+
+        .discovered-labels .dl-item:hover {
+            background: var(--bg-surface);
+        }
+
+        .discovered-labels .dl-item .dl-label {
+            font-family: monospace;
+            color: var(--text-primary);
+        }
+
+        .discovered-labels .dl-item .dl-count {
+            font-size: 11px;
+            color: var(--text-tertiary);
+            background: var(--bg-surface);
+            padding: 2px 8px;
+            border-radius: 999px;
+        }
+
+        .discovered-labels .dl-hint {
+            font-size: 11px;
+            color: var(--text-tertiary);
+            margin-top: var(--space-2);
+            font-style: italic;
+        }
+
+        .inline-row {
+            display: flex;
+            gap: var(--space-2);
+            align-items: center;
+        }
+
+        .helper-text {
+            font-size: 12px;
+            color: var(--text-tertiary);
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        @keyframes progressStripe {
+            from { background-position: 0 0; }
+            to { background-position: 40px 0; }
+        }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <header class="header">
+            <div class="logo">
+                <div class="logo-icon">🏷️</div>
+                <div>
+                    <h1>Auto Labeler</h1>
+                    <p>AI-Powered YOLO Dataset Generator</p>
+                </div>
+            </div>
+        </header>
+
+        <main class="main">
+            <aside class="sidebar">
+                <section class="sidebar-section">
+                    <div class="section-title">Project</div>
+                    <div class="setting-group">
+                        <label class="setting-label" for="projectName">Project Name</label>
+                        <input id="projectName" class="setting-input" placeholder="my-dataset" />
+                    </div>
+                    <div class="setting-group">
+                        <label class="setting-label" for="outputDir">Output Directory</label>
+                        <input id="outputDir" class="setting-input" placeholder="/path/to/datasets" />
+                        <p class="helper-text">Where projects are saved. Defaults to ./datasets/</p>
+                    </div>
+                    <button id="createProjectBtn" class="btn btn-primary btn-block">Create Project</button>
+                    <p class="helper-text">Create a project before processing images.</p>
+                    <div class="section-title" style="margin-top: var(--space-5);">Existing Projects</div>
+                    <div id="projectList" class="project-list"></div>
+                </section>
+
+                <section class="sidebar-section">
+                    <div class="section-title">Model</div>
+                    <div class="segment-control">
+                        <div class="segment-option">
+                            <input type="radio" id="modelFlorence" name="modelType" value="florence2" checked />
+                            <label for="modelFlorence">Florence2</label>
+                        </div>
+                        <div class="segment-option">
+                            <input type="radio" id="modelYolo" name="modelType" value="yolo" />
+                            <label for="modelYolo">YOLO</label>
+                        </div>
+                    </div>
+
+                    <div id="florenceFields">
+                        <div class="setting-group">
+                            <label class="setting-label">Variant</label>
+                            <select id="florenceVariant" class="setting-select">
+                                <option value="florence-2-base-ft" selected>florence-2-base-ft</option>
+                                <option value="florence-2-large-ft">florence-2-large-ft</option>
+                                <option value="florence-2-base">florence-2-base</option>
+                                <option value="florence-2-large">florence-2-large</option>
+                            </select>
+                        </div>
+                        <div class="setting-group">
+                            <label class="setting-label">Task</label>
+                            <select id="florenceTask" class="setting-select">
+                                <option value="od" selected>Object Detection (od)</option>
+                                <option value="open_vocab">Open Vocabulary (open_vocab)</option>
+                                <option value="phrase_grounding">Phrase Grounding (phrase_grounding)</option>
+                            </select>
+                        </div>
+                        <div class="setting-group" id="florencePromptGroup" style="display: none;">
+                            <label class="setting-label">Text Prompt</label>
+                            <input id="florencePrompt" class="setting-input" placeholder="e.g., car, person" />
+                        </div>
+                    </div>
+
+                    <div id="yoloFields" style="display: none;">
+                        <div class="setting-group">
+                            <label class="setting-label">Model Path</label>
+                            <input id="yoloPath" class="setting-input" placeholder="/path/to/model.pt" />
+                        </div>
+                    </div>
+
+                    <div class="inline-row">
+                        <button id="loadModelBtn" class="btn btn-primary">Load Model</button>
+                        <button id="unloadModelBtn" class="btn btn-danger">Unload Model</button>
+                    </div>
+                    <div id="modelStatus" class="model-status">
+                        <div class="model-status-icon">⚙️</div>
+                        <div>
+                            <div class="model-status-title">Model not loaded</div>
+                            <div class="model-status-desc">Select a model to begin.</div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="sidebar-section">
+                    <div class="section-title">Class Mapping</div>
+                    <div class="inline-row" style="margin-bottom: var(--space-3);">
+                        <input id="classInput" class="setting-input" placeholder="Add class name" />
+                        <button id="addClassBtn" class="btn btn-primary">Add</button>
+                    </div>
+                    <div id="classTags" class="tag-list" style="margin-bottom: var(--space-3);"></div>
+                    <div class="setting-label" style="margin-bottom: var(--space-2);">Mapping rules</div>
+                    <div id="mappingList" class="mapping-list"></div>
+                    <button id="addMappingBtn" class="btn btn-primary" style="margin-top: var(--space-3);">Add Mapping</button>
+                    <div class="setting-label" style="margin-top: var(--space-4); margin-bottom: var(--space-2);">Label Discovery</div>
+                    <p class="helper-text" style="margin-bottom: var(--space-2);">Run detection on a sample image to discover what labels the model produces.</p>
+                    <div class="inline-row" style="margin-bottom: var(--space-2);">
+                        <input id="sampleImagePath" class="setting-input" placeholder="/path/to/sample/image.jpg" />
+                        <button id="discoverLabelsBtn" class="btn btn-primary">Discover</button>
+                    </div>
+                    <div id="discoveredLabels" class="discovered-labels" style="display: none;"></div>
+                </section>
+
+                <section class="sidebar-section">
+                    <div class="section-title">Input Source</div>
+                    <div class="setting-group">
+                        <label class="setting-label">Input Directory</label>
+                        <input id="inputDir" class="setting-input" placeholder="/path/to/images" />
+                        <p class="helper-text">Directory containing images to label (e.g., extracted frames)</p>
+                    </div>
+                </section>
+
+                <section class="sidebar-section">
+                    <div class="section-title">Settings</div>
+                    <div class="setting-group">
+                        <label class="setting-label">Confidence Threshold</label>
+                        <div class="slider-container">
+                            <input id="confSlider" class="slider" type="range" min="0" max="1" step="0.05" value="0.25" />
+                            <div id="confValue" class="slider-value">0.25</div>
+                        </div>
+                    </div>
+                    <div id="iouGroup" class="setting-group">
+                        <label class="setting-label">IOU Threshold</label>
+                        <div class="slider-container">
+                            <input id="iouSlider" class="slider" type="range" min="0" max="1" step="0.05" value="0.45" />
+                            <div id="iouValue" class="slider-value">0.45</div>
+                        </div>
+                    </div>
+                    <div class="setting-group">
+                        <label class="setting-label">Train/Val Split</label>
+                        <div class="slider-container">
+                            <input id="splitSlider" class="slider" type="range" min="50" max="95" step="5" value="80" />
+                            <div id="splitValue" class="slider-value">80% / 20%</div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="sidebar-section">
+                    <div class="section-title">Actions</div>
+                    <button id="startBtn" class="btn btn-primary btn-block" disabled>Start Labeling</button>
+                    <button id="stopBtn" class="btn btn-danger btn-block" style="display: none; margin-top: var(--space-3);">Stop</button>
+                    <button id="finalizeBtn" class="btn btn-success btn-block" style="margin-top: var(--space-3);" disabled>
+                        Finalize Dataset
+                    </button>
+                    <button id="openGalleryBtn" class="btn btn-primary btn-block" style="margin-top: var(--space-3);" disabled>
+                        Open in Gallery
+                    </button>
+                </section>
+            </aside>
+
+            <section class="content">
+                <div class="content-header">
+                    <div class="project-status">
+                        <div id="statusIndicator" class="status-indicator idle"></div>
+                        <div>
+                            <h2 id="projectTitle">No project selected</h2>
+                            <p id="projectSubtitle">Select or create a project to begin.</p>
+                        </div>
+                    </div>
+                    <div class="content-stats">
+                        <div id="statImages" class="stat-pill">Images: 0/0</div>
+                        <div id="statSaved" class="stat-pill">Saved: 0</div>
+                        <div id="statDetections" class="stat-pill">Detections: 0</div>
+                    </div>
+                </div>
+
+                <div id="progressSection" class="progress-section">
+                    <div class="progress-meta">
+                        <div id="progressText">Idle</div>
+                        <div id="progressPercent">0%</div>
+                    </div>
+                    <div class="progress-bar">
+                        <div id="progressFill" class="progress-fill"></div>
+                    </div>
+                    <div class="metric-grid">
+                        <div class="metric-card">
+                            <div class="metric-label">Images Processed</div>
+                            <div id="metricProcessed" class="metric-value">0</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-label">Images Saved</div>
+                            <div id="metricSaved" class="metric-value">0</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-label">Total Detections</div>
+                            <div id="metricDetections" class="metric-value">0</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-label">Rate (img/s)</div>
+                            <div id="metricRate" class="metric-value">0.0</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="logConsole" class="log-console"></div>
+
+                <div>
+                    <div class="section-title">Detection Preview</div>
+                    <div id="previewGrid" class="preview-grid">
+                        <div id="previewPlaceholder" class="placeholder">
+                            Detections will appear here as processing runs...
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        const state = {
+            project: null,
+            projects: [],
+            modelLoaded: false,
+            modelType: 'florence2',
+            inputDir: '',
+            isProcessing: false,
+            isFinalized: false,
+            logs: [],
+            stats: { imagesProcessed: 0, imagesSaved: 0, totalDetections: 0, rate: 0 },
+            previews: [],
+        };
+
+        const elements = {
+            projectName: document.getElementById('projectName'),
+            outputDir: document.getElementById('outputDir'),
+            createProjectBtn: document.getElementById('createProjectBtn'),
+            projectList: document.getElementById('projectList'),
+            modelTypeRadios: document.querySelectorAll('input[name="modelType"]'),
+            florenceFields: document.getElementById('florenceFields'),
+            florenceVariant: document.getElementById('florenceVariant'),
+            florenceTask: document.getElementById('florenceTask'),
+            florencePromptGroup: document.getElementById('florencePromptGroup'),
+            florencePrompt: document.getElementById('florencePrompt'),
+            yoloFields: document.getElementById('yoloFields'),
+            yoloPath: document.getElementById('yoloPath'),
+            loadModelBtn: document.getElementById('loadModelBtn'),
+            unloadModelBtn: document.getElementById('unloadModelBtn'),
+            modelStatus: document.getElementById('modelStatus'),
+            classInput: document.getElementById('classInput'),
+            addClassBtn: document.getElementById('addClassBtn'),
+            classTags: document.getElementById('classTags'),
+            mappingList: document.getElementById('mappingList'),
+            addMappingBtn: document.getElementById('addMappingBtn'),
+            sampleImagePath: document.getElementById('sampleImagePath'),
+            discoverLabelsBtn: document.getElementById('discoverLabelsBtn'),
+            discoveredLabels: document.getElementById('discoveredLabels'),
+            inputDir: document.getElementById('inputDir'),
+            confSlider: document.getElementById('confSlider'),
+            confValue: document.getElementById('confValue'),
+            iouGroup: document.getElementById('iouGroup'),
+            iouSlider: document.getElementById('iouSlider'),
+            iouValue: document.getElementById('iouValue'),
+            splitSlider: document.getElementById('splitSlider'),
+            splitValue: document.getElementById('splitValue'),
+            startBtn: document.getElementById('startBtn'),
+            stopBtn: document.getElementById('stopBtn'),
+            finalizeBtn: document.getElementById('finalizeBtn'),
+            openGalleryBtn: document.getElementById('openGalleryBtn'),
+            statusIndicator: document.getElementById('statusIndicator'),
+            projectTitle: document.getElementById('projectTitle'),
+            projectSubtitle: document.getElementById('projectSubtitle'),
+            statImages: document.getElementById('statImages'),
+            statSaved: document.getElementById('statSaved'),
+            statDetections: document.getElementById('statDetections'),
+            progressSection: document.getElementById('progressSection'),
+            progressText: document.getElementById('progressText'),
+            progressPercent: document.getElementById('progressPercent'),
+            progressFill: document.getElementById('progressFill'),
+            metricProcessed: document.getElementById('metricProcessed'),
+            metricSaved: document.getElementById('metricSaved'),
+            metricDetections: document.getElementById('metricDetections'),
+            metricRate: document.getElementById('metricRate'),
+            logConsole: document.getElementById('logConsole'),
+            previewGrid: document.getElementById('previewGrid'),
+            previewPlaceholder: document.getElementById('previewPlaceholder'),
+        };
+
+        function updateModelFields() {
+            if (state.modelType === 'florence2') {
+                elements.florenceFields.style.display = 'block';
+                elements.yoloFields.style.display = 'none';
+                elements.iouGroup.style.display = 'none';
+            } else {
+                elements.florenceFields.style.display = 'none';
+                elements.yoloFields.style.display = 'block';
+                elements.iouGroup.style.display = 'block';
+            }
+        }
+
+        function updateFlorencePromptVisibility() {
+            const task = elements.florenceTask.value;
+            elements.florencePromptGroup.style.display =
+                task === 'open_vocab' || task === 'phrase_grounding' ? 'block' : 'none';
+        }
+
+        function setModelStatus(loaded, text, desc) {
+            state.modelLoaded = loaded;
+            elements.modelStatus.classList.toggle('loaded', loaded);
+            elements.modelStatus.querySelector('.model-status-title').textContent = text;
+            elements.modelStatus.querySelector('.model-status-desc').textContent = desc;
+            updateButtons();
+        }
+
+        function updateButtons() {
+            const hasProject = Boolean(state.project);
+            const hasInput = Boolean(state.inputDir.trim());
+            elements.startBtn.disabled = !(hasProject && state.modelLoaded && hasInput && !state.isProcessing);
+            elements.startBtn.style.display = state.isProcessing ? 'none' : 'block';
+            elements.stopBtn.style.display = state.isProcessing ? 'block' : 'none';
+            elements.finalizeBtn.disabled = !(hasProject && !state.isProcessing && state.stats.imagesSaved > 0);
+            elements.openGalleryBtn.disabled = !(state.isFinalized && hasProject);
+        }
+
+        function addLog(message, level = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            const line = `[${timestamp}] ${message}`;
+            state.logs.push({ line, level });
+            if (state.logs.length > 200) state.logs.shift();
+            renderLogs();
+        }
+
+        function renderLogs() {
+            elements.logConsole.innerHTML = '';
+            state.logs.forEach((entry) => {
+                const div = document.createElement('div');
+                div.className = `log-line ${entry.level}`;
+                div.textContent = entry.line;
+                elements.logConsole.appendChild(div);
+            });
+            elements.logConsole.scrollTop = elements.logConsole.scrollHeight;
+        }
+
+        function renderProjects() {
+            elements.projectList.innerHTML = '';
+            state.projects.forEach((project) => {
+                const item = document.createElement('div');
+                item.className = 'project-item';
+                if (state.project && state.project.name === project.name) {
+                    item.classList.add('active');
+                }
+                const badge = document.createElement('span');
+                badge.className = 'badge';
+                if (project.status === 'finalized') badge.classList.add('success');
+                if (project.status === 'processed') badge.classList.add('info');
+                if (project.status === 'created') badge.classList.add('warning');
+                badge.textContent = project.status || 'unknown';
+                item.innerHTML = `
+                    <div class="project-name">${project.name}</div>
+                    <div class="project-meta">
+                        ${badge.outerHTML}
+                        <span>${project.created || 'N/A'}</span>
+                    </div>
+                `;
+                item.addEventListener('click', () => selectProject(project.name));
+                elements.projectList.appendChild(item);
+            });
+        }
+
+        function renderClassTags(classNames) {
+            elements.classTags.innerHTML = '';
+            classNames.forEach((name) => {
+                const tag = document.createElement('div');
+                tag.className = 'tag';
+                tag.dataset.name = name;
+                tag.innerHTML = `${name} <button type="button">✕</button>`;
+                tag.querySelector('button').addEventListener('click', () => {
+                    tag.remove();
+                    refreshMappingOptions();
+                });
+                elements.classTags.appendChild(tag);
+            });
+            refreshMappingOptions();
+        }
+
+        function addMappingRow(detected = '', target = '') {
+            const row = document.createElement('div');
+            row.className = 'mapping-row';
+            row.innerHTML = `
+                <input class="setting-input" placeholder="detected label" value="${detected}" />
+                <span>→</span>
+                <select class="setting-select"></select>
+                <button class="btn btn-danger">✕</button>
+            `;
+            row.querySelector('button').addEventListener('click', () => row.remove());
+            elements.mappingList.appendChild(row);
+            refreshMappingOptions();
+            if (target) {
+                row.querySelector('select').value = target;
+            }
+        }
+
+        function refreshMappingOptions() {
+            const classNames = [...document.querySelectorAll('#classTags .tag')].map((t) => t.dataset.name);
+            const selects = document.querySelectorAll('#mappingList select');
+            selects.forEach((select) => {
+                const current = select.value;
+                select.innerHTML = '';
+                classNames.forEach((name) => {
+                    const option = document.createElement('option');
+                    option.value = name;
+                    option.textContent = name;
+                    select.appendChild(option);
+                });
+                if (classNames.includes(current)) {
+                    select.value = current;
+                }
+            });
+        }
+
+        function buildClassMap() {
+            const classNames = [...document.querySelectorAll('#classTags .tag')].map(t => t.dataset.name);
+            const mappingRows = document.querySelectorAll('#mappingList .mapping-row');
+            const classMap = {};
+            mappingRows.forEach(row => {
+                const detected = row.querySelector('input').value.trim();
+                const selected = row.querySelector('select').value;
+                const index = classNames.indexOf(selected);
+                if (detected && index >= 0) classMap[detected] = index;
+            });
+            return { classNames, classMap };
+        }
+
+        async function discoverLabels() {
+            const imagePath = elements.sampleImagePath.value.trim();
+            if (!imagePath) {
+                addLog('Enter a sample image path to discover labels.', 'warning');
+                return;
+            }
+
+            if (!state.modelLoaded) {
+                addLog('Load a model first before discovering labels.', 'warning');
+                return;
+            }
+
+            elements.discoverLabelsBtn.disabled = true;
+            elements.discoverLabelsBtn.textContent = 'Running...';
+            addLog(`Running sample detection on: ${imagePath}`, 'info');
+
+            try {
+                const payload = {
+                    imagePath: imagePath,
+                    modelType: state.modelType,
+                    task: elements.florenceTask.value,
+                    textInput: elements.florencePrompt.value.trim(),
+                    confThreshold: Number(elements.confSlider.value),
+                };
+
+                const response = await fetch('/api/labeler/sample-detection', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
+
+                const result = await response.json();
+                if (!response.ok) {
+                    addLog(result.error || 'Sample detection failed.', 'error');
+                    return;
+                }
+
+                const labels = result.labels || {};
+                const total = result.total_detections || 0;
+                const labelEntries = Object.entries(labels).sort((a, b) => b[1] - a[1]);
+
+                if (labelEntries.length === 0) {
+                    addLog(`Sample detection found 0 detections. Try a different image or lower the confidence threshold.`, 'warning');
+                    elements.discoveredLabels.style.display = 'none';
+                    return;
+                }
+
+                addLog(`Discovered ${labelEntries.length} unique label(s) from ${total} detection(s).`, 'success');
+
+                let html = `<div class="dl-header">${total} detection(s), ${labelEntries.length} unique label(s):</div>`;
+                labelEntries.forEach(([label, count]) => {
+                    html += `<div class="dl-item" data-label="${label}">
+                        <span class="dl-label">${label}</span>
+                        <span class="dl-count">${count}x</span>
+                    </div>`;
+                });
+                html += `<div class="dl-hint">Click a label to add it as a mapping row.</div>`;
+                elements.discoveredLabels.innerHTML = html;
+                elements.discoveredLabels.style.display = 'block';
+
+                // Click handler: auto-add mapping row with the discovered label
+                elements.discoveredLabels.querySelectorAll('.dl-item').forEach(item => {
+                    item.addEventListener('click', () => {
+                        const label = item.dataset.label;
+                        addMappingRow(label);
+                        addLog(`Added mapping row for detected label: "${label}"`, 'info');
+                    });
+                });
+            } catch (error) {
+                addLog(error.message || 'Sample detection request failed.', 'error');
+            } finally {
+                elements.discoverLabelsBtn.disabled = false;
+                elements.discoverLabelsBtn.textContent = 'Discover';
+            }
+        }
+
+        function updateStatsDisplay(total = 0) {
+            elements.statImages.textContent = `Images: ${state.stats.imagesProcessed}/${total}`;
+            elements.statSaved.textContent = `Saved: ${state.stats.imagesSaved}`;
+            elements.statDetections.textContent = `Detections: ${state.stats.totalDetections}`;
+        }
+
+        function updateProgress(metrics) {
+            const pct = metrics.progress_pct || 0;
+            elements.progressSection.classList.add('visible');
+            elements.progressText.textContent = metrics.statusText || 'Processing';
+            elements.progressPercent.textContent = `${pct.toFixed(1)}%`;
+            elements.progressFill.style.width = `${pct}%`;
+            elements.metricProcessed.textContent = metrics.images_processed || 0;
+            elements.metricSaved.textContent = metrics.images_saved || 0;
+            elements.metricDetections.textContent = metrics.total_detections || 0;
+            elements.metricRate.textContent = (metrics.rate_per_sec || 0).toFixed(1);
+        }
+
+        function updateStatusIndicator(status) {
+            elements.statusIndicator.className = `status-indicator ${status}`;
+        }
+
+        function renderPreviews() {
+            elements.previewGrid.innerHTML = '';
+            if (state.previews.length === 0) {
+                elements.previewGrid.appendChild(elements.previewPlaceholder);
+                return;
+            }
+            state.previews.slice(-50).forEach((preview) => {
+                const card = document.createElement('div');
+                card.className = 'preview-card';
+
+                if (preview.thumbnail) {
+                    const img = document.createElement('img');
+                    img.className = 'preview-thumb';
+                    img.src = `data:image/jpeg;base64,${preview.thumbnail}`;
+                    img.alt = preview.frame_id;
+                    card.appendChild(img);
+                }
+
+                const labels = preview.labels.map((label) => `<span class="preview-badge">${label}</span>`).join('');
+                const info = document.createElement('div');
+                info.className = 'preview-info';
+                info.innerHTML = `
+                    <div class="preview-name">${preview.frame_id}</div>
+                    <div class="preview-meta">${preview.source} · ${preview.detections} detection${preview.detections !== 1 ? 's' : ''}</div>
+                    <div class="preview-labels">${labels}</div>
+                `;
+                card.appendChild(info);
+                elements.previewGrid.appendChild(card);
+            });
+        }
+
+        async function fetchProjects() {
+            const response = await fetch('/api/labeler/projects');
+            const data = await response.json();
+            state.projects = data.projects || [];
+            renderProjects();
+        }
+
+        async function fetchModelStatus() {
+            const response = await fetch('/api/model/status');
+            const data = await response.json();
+            const status = state.modelType === 'florence2' ? data.florence2 : data.yolo;
+            if (status && status.loaded) {
+                setModelStatus(true, `${state.modelType} loaded`, `Device: ${status.device || 'auto'}`);
+            } else {
+                setModelStatus(false, 'Model not loaded', 'Select a model to begin.');
+            }
+        }
+
+        async function selectProject(name) {
+            const response = await fetch(`/api/labeler/project/${name}`);
+            const project = await response.json();
+            state.project = project;
+            state.isFinalized = project.status === 'finalized';
+            state.stats = {
+                imagesProcessed: project.stats?.images_processed || 0,
+                imagesSaved: project.stats?.images_saved || 0,
+                totalDetections: project.stats?.total_detections || 0,
+                rate: project.stats?.rate_per_sec || 0,
+            };
+            updateStatusIndicator('idle');
+            elements.projectTitle.textContent = project.name;
+            elements.projectSubtitle.textContent = `Status: ${project.status || 'unknown'}`;
+            renderClassTags(project.class_names || []);
+            elements.mappingList.innerHTML = '';
+            if (project.class_map) {
+                Object.entries(project.class_map).forEach(([detected, index]) => {
+                    const classNames = project.class_names || [];
+                    const target = classNames[index] || '';
+                    addMappingRow(detected, target);
+                });
+            }
+            updateStatsDisplay(project.stats?.images_total || 0);
+            renderProjects();
+            updateButtons();
+        }
+
+        async function createProject() {
+            const name = elements.projectName.value.trim();
+            if (!name) {
+                addLog('Project name is required.', 'warning');
+                return;
+            }
+            const outputDir = elements.outputDir.value.trim();
+            const { classNames, classMap } = buildClassMap();
+            const payload = {
+                name,
+                classNames,
+                classMap,
+                outputDir: outputDir || undefined,
+                modelType: state.modelType,
+                modelKey: state.modelType === 'florence2' ? elements.florenceVariant.value : elements.yoloPath.value.trim(),
+                task: elements.florenceTask.value,
+                textInput: elements.florencePrompt.value.trim(),
+            };
+            const response = await fetch('/api/labeler/create-project', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            });
+            if (!response.ok) {
+                addLog('Failed to create project.', 'error');
+                return;
+            }
+            const data = await response.json();
+            state.project = data.project;
+            addLog(`Project created: ${data.project.name}`, 'success');
+            await fetchProjects();
+            selectProject(data.project.name);
+        }
+
+        async function loadModel() {
+            const payload = {
+                modelType: state.modelType,
+                modelKey: state.modelType === 'florence2' ? elements.florenceVariant.value : elements.yoloPath.value.trim(),
+                device: 'auto',
+            };
+            const response = await fetch('/api/model/load', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            });
+            if (!response.ok) {
+                addLog('Failed to load model.', 'error');
+                return;
+            }
+            const data = await response.json();
+            setModelStatus(true, `${data.model} loaded`, `Device: ${data.device}`);
+            addLog(`Model loaded (${data.model}) on ${data.device}`, 'success');
+        }
+
+        async function unloadModel() {
+            const response = await fetch('/api/model/unload', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ modelType: state.modelType }),
+            });
+            if (!response.ok) {
+                addLog('Failed to unload model.', 'error');
+                return;
+            }
+            setModelStatus(false, 'Model not loaded', 'Select a model to begin.');
+            addLog('Model unloaded.', 'warning');
+        }
+
+        function handleStreamEvent(event) {
+            if (event.type === 'log') {
+                addLog(event.message, event.level);
+            }
+            if (event.type === 'frame') {
+                state.previews.push({
+                    frame_id: event.frame_id,
+                    source: event.source,
+                    detections: event.detections,
+                    labels: event.labels || [],
+                    thumbnail: event.thumbnail || '',
+                });
+                if (state.previews.length > 50) state.previews.shift();
+                renderPreviews();
+            }
+            if (event.type === 'skipped') {
+                if (event.reason === 'all_filtered') {
+                    const labels = Object.entries(event.filtered_labels || {})
+                        .map(([k, v]) => `${k}(${v})`)
+                        .join(', ');
+                    addLog(
+                        `Skipped ${event.filename}: ${event.raw_detections} detection(s) filtered out by class map [${labels}]`,
+                        'warning'
+                    );
+                } else {
+                    addLog(`Skipped ${event.filename}: no detections`, 'warning');
+                }
+            }
+            if (event.type === 'progress') {
+                state.stats.imagesProcessed = event.images_processed;
+                state.stats.imagesSaved = event.images_saved;
+                state.stats.totalDetections = event.total_detections;
+                state.stats.rate = event.rate_per_sec;
+                updateStatsDisplay(event.images_total);
+                updateProgress({
+                    ...event,
+                    statusText: 'Processing images',
+                });
+            }
+            if (event.type === 'complete') {
+                state.isProcessing = false;
+                state.stats.imagesProcessed = event.images_processed;
+                state.stats.imagesSaved = event.images_saved;
+                state.stats.totalDetections = event.total_detections;
+                updateProgress({
+                    ...event,
+                    progress_pct: 100,
+                    statusText: 'Complete',
+                });
+                updateStatsDisplay(event.images_processed);
+                updateStatusIndicator('done');
+                addLog(`Complete. Saved ${event.images_saved} images.`, 'success');
+                updateButtons();
+            }
+            if (event.type === 'stopped') {
+                state.isProcessing = false;
+                state.stats.imagesProcessed = event.images_processed;
+                state.stats.imagesSaved = event.images_saved;
+                state.stats.totalDetections = event.total_detections;
+                updateStatsDisplay(event.images_processed);
+                updateStatusIndicator('idle');
+                addLog(
+                    `Stopped. Processed ${event.images_processed} images, saved ${event.images_saved} with ${event.total_detections} detections.`,
+                    'warning'
+                );
+                updateButtons();
+            }
+        }
+
+        let activeController = null;
+
+        async function startLabeling() {
+            if (!state.project) return;
+            state.isProcessing = true;
+            updateStatusIndicator('running');
+            updateButtons();
+            elements.progressSection.classList.add('visible');
+            addLog('Starting auto-labeling...', 'info');
+
+            const settings = {
+                project_name: state.project.name,
+                input_dir: state.inputDir,
+                model_type: state.modelType,
+                task_key: elements.florenceTask.value,
+                text_input: elements.florencePrompt.value.trim(),
+                conf_threshold: Number(elements.confSlider.value),
+                iou_threshold: Number(elements.iouSlider.value),
+            };
+
+            activeController = new AbortController();
+
+            try {
+                const response = await fetch('/api/labeler/start', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(settings),
+                    signal: activeController.signal,
+                });
+                if (!response.ok) throw new Error('Request failed');
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split('\n');
+                    buffer = lines.pop();
+                    for (const line of lines) {
+                        if (!line.trim()) continue;
+                        const event = JSON.parse(line);
+                        handleStreamEvent(event);
+                    }
+                }
+            } catch (error) {
+                if (error.name === 'AbortError') {
+                    addLog('Labeling stopped by user.', 'warning');
+                    state.isProcessing = false;
+                    updateStatusIndicator('idle');
+                    updateButtons();
+                    return;
+                }
+                state.isProcessing = false;
+                updateStatusIndicator('error');
+                addLog(error.message || 'Processing failed.', 'error');
+            } finally {
+                activeController = null;
+                updateButtons();
+            }
+        }
+
+        async function finalizeDataset() {
+            if (!state.project) return;
+            const trainRatio = Number(elements.splitSlider.value) / 100;
+            const response = await fetch('/api/labeler/finalize', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ project: state.project.name, trainRatio }),
+            });
+            if (!response.ok) {
+                addLog('Failed to finalize dataset.', 'error');
+                return;
+            }
+            const data = await response.json();
+            state.isFinalized = true;
+            addLog(`Finalized dataset. Train images: ${data.train_images || 0}`, 'success');
+            updateButtons();
+        }
+
+        async function openInGallery() {
+            if (!state.project) return;
+            const response = await fetch('/api/datasets/switch', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ path: state.project.path, name: state.project.name }),
+            });
+            if (!response.ok) {
+                addLog('Failed to open in gallery.', 'error');
+                return;
+            }
+            window.location.href = '/';
+        }
+
+        elements.modelTypeRadios.forEach((radio) => {
+            radio.addEventListener('change', () => {
+                state.modelType = radio.value;
+                updateModelFields();
+                fetchModelStatus();
+            });
+        });
+
+        elements.florenceTask.addEventListener('change', updateFlorencePromptVisibility);
+        elements.addClassBtn.addEventListener('click', () => {
+            const value = elements.classInput.value.trim();
+            if (!value) return;
+            const existing = [...document.querySelectorAll('#classTags .tag')].some(
+                (tag) => tag.dataset.name === value
+            );
+            if (existing) return;
+            renderClassTags([...document.querySelectorAll('#classTags .tag')].map((t) => t.dataset.name).concat(value));
+            elements.classInput.value = '';
+        });
+        elements.addMappingBtn.addEventListener('click', () => addMappingRow());
+        elements.discoverLabelsBtn.addEventListener('click', discoverLabels);
+        elements.createProjectBtn.addEventListener('click', createProject);
+        elements.loadModelBtn.addEventListener('click', loadModel);
+        elements.unloadModelBtn.addEventListener('click', unloadModel);
+        elements.inputDir.addEventListener('input', (event) => {
+            state.inputDir = event.target.value;
+            updateButtons();
+        });
+        elements.confSlider.addEventListener('input', (event) => {
+            elements.confValue.textContent = Number(event.target.value).toFixed(2);
+        });
+        elements.iouSlider.addEventListener('input', (event) => {
+            elements.iouValue.textContent = Number(event.target.value).toFixed(2);
+        });
+        elements.splitSlider.addEventListener('input', (event) => {
+            const value = Number(event.target.value);
+            elements.splitValue.textContent = `${value}% / ${100 - value}%`;
+        });
+        elements.startBtn.addEventListener('click', startLabeling);
+        elements.stopBtn.addEventListener('click', async () => {
+            // Signal the server to stop, then abort the fetch stream
+            try {
+                await fetch('/api/labeler/stop', { method: 'POST' });
+            } catch (_) {
+                // Ignore fetch errors for the stop request
+            }
+            if (activeController) {
+                activeController.abort();
+            }
+        });
+        elements.finalizeBtn.addEventListener('click', finalizeDataset);
+        elements.openGalleryBtn.addEventListener('click', openInGallery);
+
+        updateModelFields();
+        updateFlorencePromptVisibility();
+        updateStatsDisplay(0);
+        updateButtons();
+        fetchProjects();
+        fetchModelStatus();
+        // Load current labeler output directory
+        fetch('/api/labeler/output-dir')
+            .then(r => r.ok ? r.json() : null)
+            .then(data => {
+                if (data && data.path) {
+                    elements.outputDir.placeholder = data.path;
+                }
+            })
+            .catch(() => {});
+    </script>
+    <script src="/shared-nav.js"></script>
+</body>
+</html>

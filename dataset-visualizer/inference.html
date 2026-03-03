@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YOLO Inference - Run Detection on Media</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-50: #eff6ff; --primary-100: #dbeafe; --primary-200: #bfdbfe;
+            --primary-300: #93c5fd; --primary-400: #60a5fa; --primary-500: #3b82f6;
+            --primary-600: #2563eb; --primary-700: #1d4ed8; --primary-800: #1e40af;
+            --accent: #6366f1; --accent-hover: #818cf8; --accent-light: rgba(99, 102, 241, 0.15);
+            --success: #10b981; --success-light: rgba(16, 185, 129, 0.15);
+            --warning: #f59e0b; --warning-light: rgba(245, 158, 11, 0.15);
+            --danger: #ef4444; --danger-light: rgba(239, 68, 68, 0.15);
+            --info: #06b6d4; --info-light: rgba(6, 182, 212, 0.15);
+            --bg-base: #0f1115; --bg-elevated: #181a20; --bg-surface: #1f2128;
+            --bg-card: #252830; --bg-hover: #2a2d36; --bg-active: #323642;
+            --border-subtle: rgba(255, 255, 255, 0.06); --border-default: rgba(255, 255, 255, 0.1);
+            --text-primary: #f8fafc; --text-secondary: #94a3b8; --text-tertiary: #64748b;
+            --radius-sm: 6px; --radius-md: 8px; --radius-lg: 12px; --radius-xl: 16px;
+            --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem;
+            --space-5: 1.25rem; --space-6: 1.5rem; --space-8: 2rem;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg-base); color: var(--text-primary); height: 100vh; overflow: hidden; font-size: 14px; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg-elevated); }
+        ::-webkit-scrollbar-thumb { background: var(--bg-hover); border-radius: var(--radius-full); }
+
+        .app { display: flex; flex-direction: column; height: 100vh; }
+
+        /* Header */
+        .header {
+            height: 64px; background: var(--bg-elevated); border-bottom: 1px solid var(--border-default);
+            display: flex; align-items: center; justify-content: space-between; padding: 0 var(--space-6);
+        }
+        .logo { display: flex; align-items: center; gap: var(--space-3); }
+        .logo-icon {
+            width: 40px; height: 40px; background: linear-gradient(135deg, var(--accent) 0%, var(--primary-600) 100%);
+            border-radius: var(--radius-lg); display: flex; align-items: center; justify-content: center;
+            font-size: 20px; box-shadow: 0 0 20px rgba(99, 102, 241, 0.4);
+        }
+        .logo h1 { font-size: 1.125rem; font-weight: 700; }
+        .logo p { font-size: 0.75rem; color: var(--text-tertiary); }
+        .nav-links { display: flex; gap: var(--space-4); }
+        .nav-link { 
+            color: var(--text-secondary); text-decoration: none; font-size: 0.875rem; font-weight: 500;
+            padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); transition: all 150ms;
+        }
+        .nav-link:hover, .nav-link.active { color: var(--text-primary); background: var(--bg-hover); }
+
+        /* Main Content */
+        .main { flex: 1; display: flex; overflow: hidden; }
+        .sidebar { width: 400px; background: var(--bg-elevated); border-right: 1px solid var(--border-default); overflow-y: auto; }
+        .content { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+
+        /* Tabs */
+        .tabs { display: flex; gap: var(--space-2); padding: var(--space-4) var(--space-6); border-bottom: 1px solid var(--border-default); }
+        .tab {
+            padding: var(--space-3) var(--space-5); background: var(--bg-card); border: 1px solid var(--border-default);
+            border-radius: var(--radius-lg); color: var(--text-secondary); cursor: pointer;
+            font-size: 0.875rem; font-weight: 600; transition: all 150ms; display: flex; align-items: center; gap: var(--space-2);
+        }
+        .tab:hover { background: var(--bg-hover); color: var(--text-primary); }
+        .tab.active { background: var(--accent); border-color: var(--accent); color: white; box-shadow: 0 0 15px rgba(99, 102, 241, 0.3); }
+
+        /* Sidebar Sections */
+        .sidebar-section { padding: var(--space-6); border-bottom: 1px solid var(--border-subtle); }
+        .section-title { font-size: 0.75rem; font-weight: 700; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: var(--space-4); }
+
+        /* Input Types */
+        .input-tabs { display: flex; gap: var(--space-2); margin-bottom: var(--space-5); }
+        .input-tab {
+            flex: 1; padding: var(--space-4); background: var(--bg-card); border: 1px solid var(--border-default);
+            border-radius: var(--radius-lg); text-align: center; cursor: pointer; transition: all 150ms;
+        }
+        .input-tab:hover { border-color: var(--accent); }
+        .input-tab.active { border-color: var(--accent); background: var(--accent-light); }
+        .input-tab-icon { font-size: 1.5rem; margin-bottom: var(--space-2); }
+        .input-tab-label { font-size: 0.8125rem; font-weight: 600; }
+
+        /* Upload Zone */
+        .upload-zone {
+            border: 2px dashed var(--border-default); border-radius: var(--radius-xl);
+            padding: var(--space-8); text-align: center; transition: all 150ms; cursor: pointer;
+            background: var(--bg-card);
+        }
+        .upload-zone:hover, .upload-zone.dragover { border-color: var(--accent); background: var(--accent-light); }
+        .upload-icon { font-size: 3rem; margin-bottom: var(--space-4); }
+        .upload-text { font-size: 1rem; font-weight: 600; color: var(--text-primary); }
+        .upload-hint { font-size: 0.8125rem; color: var(--text-tertiary); margin-top: var(--space-2); }
+        .file-input { display: none; }
+
+        /* URL Input */
+        .url-input-group { display: flex; gap: var(--space-3); }
+        .url-input {
+            flex: 1; padding: var(--space-3) var(--space-4); background: var(--bg-card);
+            border: 1px solid var(--border-default); border-radius: var(--radius-md);
+            color: var(--text-primary); font-size: 0.875rem;
+        }
+        .url-input:focus { outline: none; border-color: var(--accent); }
+
+        /* Settings */
+        .setting-group { margin-bottom: var(--space-5); }
+        .setting-label { display: block; font-size: 0.8125rem; font-weight: 600; color: var(--text-secondary); margin-bottom: var(--space-2); }
+        .setting-select, .setting-input {
+            width: 100%; padding: var(--space-3); background: var(--bg-card); border: 1px solid var(--border-default);
+            color: var(--text-primary); border-radius: var(--radius-md); font-size: 0.875rem;
+        }
+        .setting-select:focus, .setting-input:focus { outline: none; border-color: var(--accent); }
+        .setting-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
+
+        /* Model Selection */
+        .model-select-card {
+            background: var(--bg-card); border: 1px solid var(--border-default); border-radius: var(--radius-lg);
+            padding: var(--space-4); cursor: pointer; transition: all 150ms; display: flex; align-items: center; gap: var(--space-4);
+        }
+        .model-select-card:hover { border-color: var(--accent); }
+        .model-select-card.selected { border-color: var(--accent); background: var(--accent-light); }
+        .model-select-icon { font-size: 2rem; }
+        .model-select-info { flex: 1; }
+        .model-select-name { font-weight: 600; }
+        .model-select-meta { font-size: 0.75rem; color: var(--text-tertiary); }
+
+        /* Buttons */
+        .btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+            padding: var(--space-3) var(--space-5); border: 1px solid var(--border-default);
+            background: var(--bg-card); color: var(--text-secondary); cursor: pointer;
+            border-radius: var(--radius-md); font-size: 0.875rem; font-weight: 600; transition: all 150ms;
+        }
+        .btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+        .btn-primary { background: var(--accent); border-color: var(--accent); color: white; }
+        .btn-primary:hover { background: var(--accent-hover); box-shadow: 0 0 20px rgba(99, 102, 241, 0.4); }
+        .btn-success { background: var(--success); border-color: var(--success); color: white; }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-block { width: 100%; }
+
+        /* Viewer Area */
+        .viewer { flex: 1; display: flex; background: linear-gradient(135deg, #0a0c10 0%, var(--bg-base) 100%); position: relative; }
+        .viewer-content {
+            flex: 1; display: flex; justify-content: center; align-items: center;
+            padding: var(--space-6); overflow: auto;
+        }
+        .viewer-placeholder {
+            text-align: center; color: var(--text-tertiary);
+        }
+        .viewer-placeholder-icon { font-size: 5rem; margin-bottom: var(--space-4); opacity: 0.5; }
+
+        /* Media Display */
+        .media-display { max-width: 100%; max-height: 100%; border-radius: var(--radius-xl); box-shadow: var(--shadow-xl); }
+        .video-container { position: relative; }
+        .video-controls {
+            position: absolute; bottom: 0; left: 0; right: 0;
+            background: linear-gradient(transparent, rgba(0,0,0,0.8)); padding: var(--space-4);
+            display: flex; align-items: center; gap: var(--space-4);
+        }
+
+        /* Results Sidebar */
+        .results-sidebar {
+            width: 350px; background: var(--bg-elevated); border-left: 1px solid var(--border-default);
+            overflow-y: auto; display: none;
+        }
+        .results-sidebar.active { display: block; }
+
+        /* Detection Cards */
+        .detection-list { padding: var(--space-4); }
+        .detection-card {
+            background: var(--bg-card); border: 1px solid var(--border-default); border-radius: var(--radius-lg);
+            padding: var(--space-4); margin-bottom: var(--space-3);
+        }
+        .detection-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-3); }
+        .detection-class { font-weight: 700; font-size: 0.9375rem; }
+        .detection-conf { 
+            padding: var(--space-1) var(--space-3); background: var(--accent-light); color: var(--accent);
+            border-radius: var(--radius-full); font-size: 0.75rem; font-weight: 700;
+        }
+        .detection-bbox { 
+            font-family: 'JetBrains Mono', monospace; font-size: 0.8125rem; color: var(--text-secondary);
+            background: var(--bg-base); padding: var(--space-3); border-radius: var(--radius-md);
+        }
+
+        /* Download Section */
+        .download-section { padding: var(--space-6); border-top: 1px solid var(--border-default); }
+        .download-title { font-size: 0.875rem; font-weight: 600; margin-bottom: var(--space-4); }
+        .download-list { display: flex; flex-direction: column; gap: var(--space-3); }
+        .download-item {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: var(--space-3) var(--space-4); background: var(--bg-card);
+            border: 1px solid var(--border-default); border-radius: var(--radius-lg);
+        }
+        .download-info { display: flex; align-items: center; gap: var(--space-3); }
+        .download-icon { font-size: 1.5rem; }
+        .download-name { font-weight: 500; font-size: 0.875rem; }
+        .download-meta { font-size: 0.75rem; color: var(--text-tertiary); }
+
+        /* Progress */
+        .progress-overlay {
+            position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(15, 17, 21, 0.9); backdrop-filter: blur(4px);
+            display: none; flex-direction: column; justify-content: center; align-items: center;
+            z-index: 100;
+        }
+        .progress-overlay.active { display: flex; }
+        .progress-spinner {
+            width: 56px; height: 56px; border: 3px solid var(--border-default);
+            border-top-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .progress-text { margin-top: var(--space-4); font-size: 1rem; font-weight: 600; }
+        .progress-subtext { margin-top: var(--space-2); font-size: 0.875rem; color: var(--text-tertiary); }
+
+        /* Gallery Grid */
+        .gallery-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-3);
+            padding: var(--space-4); max-height: 300px; overflow-y: auto;
+        }
+        .gallery-thumb {
+            aspect-ratio: 1; border-radius: var(--radius-lg); overflow: hidden;
+            cursor: pointer; border: 2px solid transparent; position: relative;
+        }
+        .gallery-thumb:hover { border-color: var(--accent); }
+        .gallery-thumb.active { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-light); }
+        .gallery-thumb img { width: 100%; height: 100%; object-fit: cover; }
+        .gallery-thumb-badge {
+            position: absolute; top: var(--space-2); right: var(--space-2);
+            padding: 2px 6px; background: var(--accent); color: white;
+            border-radius: var(--radius-full); font-size: 0.6875rem; font-weight: 700;
+        }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <header class="header">
+            <div class="logo">
+                <div class="logo-icon">🎯</div>
+                <div>
+                    <h1>YOLO Inference</h1>
+                    <p>Run Detection on Media</p>
+                </div>
+            </div>
+        </header>
+
+        <div class="main">
+            <aside class="sidebar">
+                <div class="sidebar-section">
+                    <div class="section-title">Input Source</div>
+                    <div class="input-tabs">
+                        <div class="input-tab active" data-type="image">
+                            <div class="input-tab-icon">🖼️</div>
+                            <div class="input-tab-label">Image</div>
+                        </div>
+                        <div class="input-tab" data-type="video">
+                            <div class="input-tab-icon">🎥</div>
+                            <div class="input-tab-label">Video</div>
+                        </div>
+                        <div class="input-tab" data-type="directory">
+                            <div class="input-tab-icon">📁</div>
+                            <div class="input-tab-label">Directory</div>
+                        </div>
+                        <div class="input-tab" data-type="youtube">
+                            <div class="input-tab-icon">▶️</div>
+                            <div class="input-tab-label">YouTube</div>
+                        </div>
+                    </div>
+
+                    <!-- Image Upload -->
+                    <div id="input-image" class="input-panel">
+                        <div class="upload-zone" id="imageUploadZone">
+                            <div class="upload-icon">🖼️</div>
+                            <div class="upload-text">Drop image here</div>
+                            <div class="upload-hint">or click to browse</div>
+                            <input type="file" class="file-input" id="imageInput" accept="image/*">
+                        </div>
+                    </div>
+
+                    <!-- Video Upload -->
+                    <div id="input-video" class="input-panel" style="display: none;">
+                        <div class="upload-zone" id="videoUploadZone">
+                            <div class="upload-icon">🎥</div>
+                            <div class="upload-text">Drop video here</div>
+                            <div class="upload-hint">MP4, AVI, MOV supported</div>
+                            <input type="file" class="file-input" id="videoInput" accept="video/*">
+                        </div>
+                    </div>
+
+                    <!-- Directory Upload -->
+                    <div id="input-directory" class="input-panel" style="display: none;">
+                        <div class="upload-zone" id="directoryUploadZone">
+                            <div class="upload-icon">📁</div>
+                            <div class="upload-text">Select directory</div>
+                            <div class="upload-hint">Images will be processed</div>
+                            <input type="file" class="file-input" id="directoryInput" webkitdirectory directory multiple>
+                        </div>
+                        <div id="directoryFileList" style="margin-top: var(--space-4);"></div>
+                    </div>
+
+                    <!-- YouTube URL -->
+                    <div id="input-youtube" class="input-panel" style="display: none;">
+                        <div class="setting-group">
+                            <label class="setting-label">YouTube URL</label>
+                            <div class="url-input-group">
+                                <input type="text" class="url-input" id="youtubeUrl" placeholder="https://youtube.com/watch?v=...">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="sidebar-section">
+                    <div class="section-title">Model</div>
+                    <div id="modelList">
+                        <div class="model-select-card selected" data-model="default">
+                            <span class="model-select-icon">🔥</span>
+                            <div class="model-select-info">
+                                <div class="model-select-name">YOLOv8n (Default)</div>
+                                <div class="model-select-meta">Nano model, fastest</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="sidebar-section">
+                    <div class="section-title">Inference Settings</div>
+                    <div class="setting-row">
+                        <div class="setting-group">
+                            <label class="setting-label">Confidence</label>
+                            <input type="number" class="setting-input" id="confThreshold" value="0.25" min="0.01" max="1" step="0.01">
+                        </div>
+                        <div class="setting-group">
+                            <label class="setting-label">IoU</label>
+                            <input type="number" class="setting-input" id="iouThreshold" value="0.45" min="0.1" max="1" step="0.05">
+                        </div>
+                    </div>
+                    <div class="setting-group">
+                        <label class="setting-label">Device</label>
+                        <select class="setting-select" id="deviceSelect">
+                            <option value="auto">Auto (CUDA if available)</option>
+                            <option value="cpu">CPU</option>
+                            <option value="0">CUDA:0</option>
+                            <option value="1">CUDA:1</option>
+                        </select>
+                    </div>
+                    <div class="setting-group">
+                        <label class="setting-label">Save Format</label>
+                        <select class="setting-select" id="saveFormat">
+                            <option value="annotated">Annotated Image/Video</option>
+                            <option value="json">JSON Results</option>
+                            <option value="txt">TXT Labels</option>
+                            <option value="all">All Formats</option>
+                        </select>
+                    </div>
+                    <button class="btn btn-primary btn-block" id="runInference" disabled>
+                        <span>▶</span> Run Inference
+                    </button>
+                </div>
+            </aside>
+
+            <div class="content">
+                <div class="viewer">
+                    <div class="viewer-content" id="viewerContent">
+                        <div class="viewer-placeholder">
+                            <div class="viewer-placeholder-icon">🎯</div>
+                            <h3 style="font-size: 1.5rem; font-weight: 600; margin-bottom: var(--space-3);">Ready to Run Inference</h3>
+                            <p>Select an input source and model, then click "Run Inference"</p>
+                        </div>
+                    </div>
+
+                    <div class="progress-overlay" id="progressOverlay">
+                        <div class="progress-spinner"></div>
+                        <div class="progress-text" id="progressText">Processing...</div>
+                        <div class="progress-subtext" id="progressSubtext">Please wait</div>
+                    </div>
+                </div>
+
+                <div class="results-sidebar" id="resultsSidebar">
+                    <div class="detection-list">
+                        <div style="padding: var(--space-4); border-bottom: 1px solid var(--border-default);">
+                            <h3 style="font-size: 1rem; font-weight: 700;">Detections</h3>
+                            <p style="font-size: 0.8125rem; color: var(--text-tertiary); margin-top: var(--space-1);">
+                                <span id="detectionCount">0</span> objects found
+                            </p>
+                        </div>
+                        <div id="detectionList"></div>
+                    </div>
+
+                    <div class="gallery-grid" id="resultsGallery" style="display: none;"></div>
+
+                    <div class="download-section">
+                        <div class="download-title">📥 Download Results</div>
+                        <div class="download-list" id="downloadList"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // State
+        const state = {
+            inputType: 'image',
+            files: [],
+            currentJob: null,
+            models: []
+        };
+
+        // DOM Elements
+        const els = {
+            inputTabs: document.querySelectorAll('.input-tab'),
+            inputPanels: document.querySelectorAll('.input-panel'),
+            runBtn: document.getElementById('runInference'),
+            viewerContent: document.getElementById('viewerContent'),
+            resultsSidebar: document.getElementById('resultsSidebar'),
+            progressOverlay: document.getElementById('progressOverlay'),
+            progressText: document.getElementById('progressText'),
+            progressSubtext: document.getElementById('progressSubtext'),
+            detectionList: document.getElementById('detectionList'),
+            detectionCount: document.getElementById('detectionCount'),
+            downloadList: document.getElementById('downloadList'),
+            resultsGallery: document.getElementById('resultsGallery')
+        };
+
+        // Input tab switching
+        els.inputTabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                const type = tab.dataset.type;
+                state.inputType = type;
+                
+                els.inputTabs.forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                
+                els.inputPanels.forEach(p => p.style.display = 'none');
+                document.getElementById(`input-${type}`).style.display = 'block';
+                
+                updateRunButton();
+            });
+        });
+
+        // File upload handling
+        setupUpload('imageUploadZone', 'imageInput', 'image');
+        setupUpload('videoUploadZone', 'videoInput', 'video');
+        setupUpload('directoryUploadZone', 'directoryInput', 'directory');
+
+        function setupUpload(zoneId, inputId, type) {
+            const zone = document.getElementById(zoneId);
+            const input = document.getElementById(inputId);
+
+            zone.addEventListener('click', () => input.click());
+            zone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                zone.classList.add('dragover');
+            });
+            zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+            zone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                zone.classList.remove('dragover');
+                handleFiles(e.dataTransfer.files, type);
+            });
+            input.addEventListener('change', (e) => handleFiles(e.target.files, type));
+        }
+
+        function handleFiles(files, type) {
+            state.files = Array.from(files);
+            
+            if (type === 'directory') {
+                const list = document.getElementById('directoryFileList');
+                const images = state.files.filter(f => f.type.startsWith('image/'));
+                list.innerHTML = `<p style="color: var(--text-secondary); font-size: 0.875rem;">📁 ${images.length} images selected</p>`;
+            } else if (type === 'image' && state.files[0]) {
+                previewImage(state.files[0]);
+            } else if (type === 'video' && state.files[0]) {
+                previewVideo(state.files[0]);
+            }
+            
+            updateRunButton();
+        }
+
+        function previewImage(file) {
+            const url = URL.createObjectURL(file);
+            els.viewerContent.innerHTML = `<img src="${url}" class="media-display" alt="Preview">`;
+        }
+
+        function previewVideo(file) {
+            const url = URL.createObjectURL(file);
+            els.viewerContent.innerHTML = `
+                <div class="video-container">
+                    <video src="${url}" class="media-display" controls style="max-height: 60vh;"></video>
+                </div>
+            `;
+        }
+
+        function updateRunButton() {
+            let canRun = false;
+            
+            if (state.inputType === 'image' || state.inputType === 'video' || state.inputType === 'directory') {
+                canRun = state.files.length > 0;
+            } else if (state.inputType === 'youtube') {
+                canRun = document.getElementById('youtubeUrl').value.trim() !== '';
+            }
+            
+            els.runBtn.disabled = !canRun;
+        }
+
+        document.getElementById('youtubeUrl').addEventListener('input', updateRunButton);
+
+        // Run inference
+        els.runBtn.addEventListener('click', async () => {
+            if (state.inputType === 'youtube') {
+                await runYoutubeInference();
+            } else {
+                await runFileInference();
+            }
+        });
+
+        async function runFileInference() {
+            showProgress('Uploading files...', 'Please wait while we upload your media');
+
+            const formData = new FormData();
+            state.files.forEach(f => formData.append('files', f));
+            formData.append('type', state.inputType);
+            formData.append('conf', document.getElementById('confThreshold').value);
+            formData.append('iou', document.getElementById('iouThreshold').value);
+            formData.append('device', document.getElementById('deviceSelect').value);
+            formData.append('format', document.getElementById('saveFormat').value);
+
+            try {
+                const resp = await fetch('/api/inference', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!resp.ok) throw new Error('Inference failed');
+
+                const result = await resp.json();
+                displayResults(result);
+            } catch (e) {
+                alert('Error: ' + e.message);
+            } finally {
+                hideProgress();
+            }
+        }
+
+        async function runYoutubeInference() {
+            const url = document.getElementById('youtubeUrl').value.trim();
+            if (!url) return;
+
+            showProgress('Downloading video...', 'This may take a moment');
+
+            try {
+                const resp = await fetch('/api/inference/youtube', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        url: url,
+                        conf: document.getElementById('confThreshold').value,
+                        iou: document.getElementById('iouThreshold').value,
+                        device: document.getElementById('deviceSelect').value,
+                        format: document.getElementById('saveFormat').value
+                    })
+                });
+
+                if (!resp.ok) throw new Error('Processing failed');
+
+                const result = await resp.json();
+                displayResults(result);
+            } catch (e) {
+                alert('Error: ' + e.message);
+            } finally {
+                hideProgress();
+            }
+        }
+
+        function displayResults(result) {
+            els.resultsSidebar.classList.add('active');
+            
+            // Display detections
+            const detections = result.detections || [];
+            els.detectionCount.textContent = detections.length;
+            
+            if (detections.length > 0) {
+                els.detectionList.innerHTML = detections.slice(0, 20).map(d => `
+                    <div class="detection-card">
+                        <div class="detection-header">
+                            <span class="detection-class" style="color: ${d.color || '#fff'}">${d.class}</span>
+                            <span class="detection-conf">${(d.confidence * 100).toFixed(1)}%</span>
+                        </div>
+                        <div class="detection-bbox">x: ${d.x.toFixed(3)}, y: ${d.y.toFixed(3)}<br>w: ${d.w.toFixed(3)}, h: ${d.h.toFixed(3)}</div>
+                    </div>
+                `).join('');
+            } else {
+                els.detectionList.innerHTML = '<p style="color: var(--text-tertiary); text-align: center; padding: var(--space-6);">No objects detected</p>';
+            }
+
+            // Display output
+            if (result.outputUrl) {
+                const ext = result.outputUrl.split('.').pop().toLowerCase();
+                if (['jpg', 'jpeg', 'png', 'webp'].includes(ext)) {
+                    els.viewerContent.innerHTML = `<img src="${result.outputUrl}" class="media-display" alt="Result">`;
+                } else if (['mp4', 'avi', 'mov', 'webm'].includes(ext)) {
+                    els.viewerContent.innerHTML = `
+                        <div class="video-container">
+                            <video src="${result.outputUrl}" class="media-display" controls autoplay style="max-height: 60vh;"></video>
+                        </div>
+                    `;
+                }
+            }
+
+            // Display downloads
+            if (result.downloads && result.downloads.length > 0) {
+                els.downloadList.innerHTML = result.downloads.map(d => `
+                    <div class="download-item">
+                        <div class="download-info">
+                            <span class="download-icon">${d.icon || '📄'}</span>
+                            <div>
+                                <div class="download-name">${d.name}</div>
+                                <div class="download-meta">${d.size || ''}</div>
+                            </div>
+                        </div>
+                        <a href="${d.url}" download class="btn btn-primary">
+                            <span>⬇</span> Download
+                        </a>
+                    </div>
+                `).join('');
+            }
+
+            // Gallery for batch results
+            if (result.gallery && result.gallery.length > 0) {
+                els.resultsGallery.style.display = 'grid';
+                els.resultsGallery.innerHTML = result.gallery.map((g, i) => `
+                    <div class="gallery-thumb ${i === 0 ? 'active' : ''}" onclick="loadGalleryResult('${g.url}', ${g.detections}, this)">
+                        <img src="${g.thumb}" alt="">
+                        <span class="gallery-thumb-badge">${g.detections}</span>
+                    </div>
+                `).join('');
+            }
+        }
+
+        window.loadGalleryResult = function(url, detections, el) {
+            els.viewerContent.innerHTML = `<img src="${url}" class="media-display" alt="Result">`;
+            document.querySelectorAll('.gallery-thumb').forEach(t => t.classList.remove('active'));
+            el.classList.add('active');
+        };
+
+        function showProgress(text, subtext) {
+            els.progressText.textContent = text;
+            els.progressSubtext.textContent = subtext;
+            els.progressOverlay.classList.add('active');
+        }
+
+        function hideProgress() {
+            els.progressOverlay.classList.remove('active');
+        }
+
+        // Load available models on init
+        async function loadModels() {
+            try {
+                const resp = await fetch('/api/models');
+                const models = await resp.json();
+                state.models = models;
+                
+                const list = document.getElementById('modelList');
+                list.innerHTML = models.map((m, i) => `
+                    <div class="model-select-card ${i === 0 ? 'selected' : ''}" data-model="${m.id}">
+                        <span class="model-select-icon">${m.type === 'pt' ? '🔥' : '🧊'}</span>
+                        <div class="model-select-info">
+                            <div class="model-select-name">${m.name}</div>
+                            <div class="model-select-meta">${m.description || 'Custom model'}</div>
+                        </div>
+                    </div>
+                `).join('');
+
+                document.querySelectorAll('.model-select-card').forEach(card => {
+                    card.addEventListener('click', () => {
+                        document.querySelectorAll('.model-select-card').forEach(c => c.classList.remove('selected'));
+                        card.classList.add('selected');
+                    });
+                });
+            } catch (e) {
+                console.log('Using default model');
+            }
+        }
+
+        loadModels();
+    </script>
+    <script src="/shared-nav.js"></script>
+</body>
+</html>

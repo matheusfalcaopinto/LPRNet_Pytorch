@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YOLO Model Benchmark - Performance Validation</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary-50: #eff6ff; --primary-100: #dbeafe; --primary-200: #bfdbfe;
+            --primary-300: #93c5fd; --primary-400: #60a5fa; --primary-500: #3b82f6;
+            --primary-600: #2563eb; --primary-700: #1d4ed8; --primary-800: #1e40af;
+            --accent: #6366f1; --accent-hover: #818cf8; --accent-light: rgba(99, 102, 241, 0.15);
+            --success: #10b981; --success-light: rgba(16, 185, 129, 0.15);
+            --warning: #f59e0b; --warning-light: rgba(245, 158, 11, 0.15);
+            --danger: #ef4444; --danger-light: rgba(239, 68, 68, 0.15);
+            --info: #06b6d4; --info-light: rgba(6, 182, 212, 0.15);
+            --bg-base: #0f1115; --bg-elevated: #181a20; --bg-surface: #1f2128;
+            --bg-card: #252830; --bg-hover: #2a2d36; --bg-active: #323642;
+            --border-subtle: rgba(255, 255, 255, 0.06); --border-default: rgba(255, 255, 255, 0.1);
+            --text-primary: #f8fafc; --text-secondary: #94a3b8; --text-tertiary: #64748b;
+            --radius-sm: 6px; --radius-md: 8px; --radius-lg: 12px; --radius-xl: 16px;
+            --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem;
+            --space-5: 1.25rem; --space-6: 1.5rem; --space-8: 2rem;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg-base); color: var(--text-primary); height: 100vh; overflow: hidden; font-size: 14px; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg-elevated); }
+        ::-webkit-scrollbar-thumb { background: var(--bg-hover); border-radius: var(--radius-full); }
+
+        .app { display: flex; flex-direction: column; height: 100vh; }
+
+        /* Header */
+        .header {
+            height: 64px; background: var(--bg-elevated); border-bottom: 1px solid var(--border-default);
+            display: flex; align-items: center; justify-content: space-between; padding: 0 var(--space-6);
+        }
+        .logo { display: flex; align-items: center; gap: var(--space-3); }
+        .logo-icon {
+            width: 40px; height: 40px; background: linear-gradient(135deg, var(--accent) 0%, var(--primary-600) 100%);
+            border-radius: var(--radius-lg); display: flex; align-items: center; justify-content: center;
+            font-size: 20px; box-shadow: 0 0 20px rgba(99, 102, 241, 0.4);
+        }
+        .logo h1 { font-size: 1.125rem; font-weight: 700; }
+        .logo p { font-size: 0.75rem; color: var(--text-tertiary); }
+        .nav-links { display: flex; gap: var(--space-4); }
+        .nav-link { 
+            color: var(--text-secondary); text-decoration: none; font-size: 0.875rem; font-weight: 500;
+            padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); transition: all 150ms;
+        }
+        .nav-link:hover, .nav-link.active { color: var(--text-primary); background: var(--bg-hover); }
+
+        /* Main Content */
+        .main { flex: 1; display: flex; overflow: hidden; }
+        .sidebar { width: 380px; background: var(--bg-elevated); border-right: 1px solid var(--border-default); overflow-y: auto; }
+        .content { flex: 1; overflow-y: auto; padding: var(--space-6); }
+
+        .sidebar-section { padding: var(--space-6); border-bottom: 1px solid var(--border-subtle); }
+        .section-title { font-size: 0.75rem; font-weight: 700; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: var(--space-4); }
+
+        /* Upload Zone */
+        .upload-zone {
+            border: 2px dashed var(--border-default); border-radius: var(--radius-xl);
+            padding: var(--space-8); text-align: center; transition: all 150ms; cursor: pointer;
+            background: var(--bg-card);
+        }
+        .upload-zone:hover, .upload-zone.dragover { border-color: var(--accent); background: var(--accent-light); }
+        .upload-icon { font-size: 3rem; margin-bottom: var(--space-4); }
+        .upload-text { font-size: 1rem; font-weight: 600; color: var(--text-primary); margin-bottom: var(--space-2); }
+        .upload-hint { font-size: 0.8125rem; color: var(--text-tertiary); }
+        .file-input { display: none; }
+
+        /* Model Cards */
+        .model-list { display: flex; flex-direction: column; gap: var(--space-3); }
+        .model-card {
+            background: var(--bg-card); border: 1px solid var(--border-default); border-radius: var(--radius-lg);
+            padding: var(--space-4); display: flex; align-items: center; gap: var(--space-4);
+        }
+        .model-icon { font-size: 2rem; }
+        .model-info { flex: 1; }
+        .model-name { font-weight: 600; font-size: 0.9375rem; }
+        .model-meta { font-size: 0.75rem; color: var(--text-tertiary); margin-top: 2px; }
+        .model-type {
+            padding: var(--space-1) var(--space-3); border-radius: var(--radius-full); font-size: 0.75rem; font-weight: 700;
+        }
+        .model-type.pt { background: var(--info-light); color: var(--info); }
+        .model-type.onnx { background: var(--success-light); color: var(--success); }
+        .model-remove { 
+            width: 32px; height: 32px; border-radius: var(--radius-md); border: none;
+            background: var(--bg-hover); color: var(--text-tertiary); cursor: pointer; font-size: 1.25rem;
+        }
+        .model-remove:hover { background: var(--danger-light); color: var(--danger); }
+
+        /* Benchmark Settings */
+        .setting-group { margin-bottom: var(--space-5); }
+        .setting-label { display: block; font-size: 0.8125rem; font-weight: 600; color: var(--text-secondary); margin-bottom: var(--space-2); }
+        .setting-select, .setting-input {
+            width: 100%; padding: var(--space-3); background: var(--bg-card); border: 1px solid var(--border-default);
+            color: var(--text-primary); border-radius: var(--radius-md); font-size: 0.875rem;
+        }
+        .setting-select:focus, .setting-input:focus { outline: none; border-color: var(--accent); }
+
+        /* Buttons */
+        .btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+            padding: var(--space-3) var(--space-5); border: 1px solid var(--border-default);
+            background: var(--bg-card); color: var(--text-secondary); cursor: pointer;
+            border-radius: var(--radius-md); font-size: 0.875rem; font-weight: 600; transition: all 150ms;
+        }
+        .btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+        .btn-primary { background: var(--accent); border-color: var(--accent); color: white; }
+        .btn-primary:hover { background: var(--accent-hover); box-shadow: 0 0 20px rgba(99, 102, 241, 0.4); }
+        .btn-success { background: var(--success); border-color: var(--success); color: white; }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-block { width: 100%; }
+
+        /* Results Dashboard */
+        .dashboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--space-5); margin-bottom: var(--space-6); }
+        .metric-card {
+            background: var(--bg-card); border: 1px solid var(--border-default); border-radius: var(--radius-xl);
+            padding: var(--space-6);
+        }
+        .metric-header { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); }
+        .metric-icon { font-size: 1.5rem; }
+        .metric-title { font-size: 0.875rem; font-weight: 600; color: var(--text-secondary); }
+        .metric-value { font-size: 2rem; font-weight: 700; color: var(--text-primary); }
+        .metric-subtitle { font-size: 0.8125rem; color: var(--text-tertiary); margin-top: var(--space-2); }
+
+        /* Comparison Table */
+        .comparison-table { width: 100%; border-collapse: collapse; margin-top: var(--space-6); }
+        .comparison-table th, .comparison-table td {
+            padding: var(--space-4); text-align: left; border-bottom: 1px solid var(--border-default);
+        }
+        .comparison-table th { font-size: 0.75rem; font-weight: 700; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.05em; }
+        .comparison-table td { font-size: 0.9375rem; }
+        .comparison-table tr:hover { background: var(--bg-hover); }
+        .winner { color: var(--success); font-weight: 700; }
+        .loser { color: var(--text-secondary); }
+
+        /* Chart Container */
+        .chart-container { background: var(--bg-card); border: 1px solid var(--border-default); border-radius: var(--radius-xl); padding: var(--space-6); margin-bottom: var(--space-6); }
+        .chart-title { font-size: 1rem; font-weight: 600; margin-bottom: var(--space-4); }
+
+        /* Progress */
+        .progress-container { margin: var(--space-6) 0; }
+        .progress-header { display: flex; justify-content: space-between; margin-bottom: var(--space-2); }
+        .progress-bar { height: 8px; background: var(--bg-hover); border-radius: var(--radius-full); overflow: hidden; }
+        .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-hover)); transition: width 300ms ease; }
+
+        /* Status */
+        .status-badge { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-full); font-size: 0.75rem; font-weight: 600; }
+        .status-badge.running { background: var(--accent-light); color: var(--accent); }
+        .status-badge.complete { background: var(--success-light); color: var(--success); }
+        .status-badge.error { background: var(--danger-light); color: var(--danger); }
+
+        /* Log Output */
+        .log-container { background: var(--bg-base); border: 1px solid var(--border-default); border-radius: var(--radius-lg); padding: var(--space-4); font-family: 'JetBrains Mono', monospace; font-size: 0.8125rem; max-height: 300px; overflow-y: auto; }
+        .log-line { margin-bottom: var(--space-2); color: var(--text-secondary); }
+        .log-line.error { color: var(--danger); }
+        .log-line.success { color: var(--success); }
+        .log-line.info { color: var(--info); }
+
+        /* Label Swap Notice */
+        .label-swap-notice {
+            display: flex; align-items: center; gap: var(--space-3);
+            background: var(--warning-light); border: 1px solid var(--warning);
+            border-radius: var(--radius-md); padding: var(--space-3) var(--space-4);
+            margin-bottom: var(--space-4); font-size: 0.8125rem; color: var(--warning);
+        }
+        .label-swap-notice .notice-icon { font-size: 1.25rem; }
+
+        /* Image Grids for Plots */
+        .image-grid { display: grid; gap: var(--space-4); }
+        .confusion-grid { grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); }
+        .curves-grid { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+        
+        .plot-card {
+            background: var(--bg-surface); border: 1px solid var(--border-default);
+            border-radius: var(--radius-lg); overflow: hidden;
+        }
+        .plot-card img {
+            width: 100%; height: auto; display: block;
+            background: white; /* Most YOLO plots have white background */
+        }
+        .plot-card .plot-title {
+            padding: var(--space-3) var(--space-4);
+            font-size: 0.8125rem; font-weight: 600; color: var(--text-secondary);
+            border-top: 1px solid var(--border-subtle);
+        }
+
+        /* Validation Image Comparison */
+        .validation-comparison { display: flex; flex-direction: column; gap: var(--space-6); }
+        .validation-pair {
+            display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4);
+            background: var(--bg-surface); border: 1px solid var(--border-default);
+            border-radius: var(--radius-lg); padding: var(--space-4);
+        }
+        .validation-pair .pair-title {
+            grid-column: 1 / -1;
+            font-size: 0.875rem; font-weight: 600; color: var(--text-primary);
+            margin-bottom: var(--space-2);
+        }
+        .validation-image {
+            display: flex; flex-direction: column; gap: var(--space-2);
+        }
+        .validation-image img {
+            width: 100%; height: auto; border-radius: var(--radius-md);
+            border: 1px solid var(--border-default);
+        }
+        .validation-image .image-label {
+            font-size: 0.75rem; font-weight: 600; text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        .validation-image .image-label.ground-truth { color: var(--success); }
+        .validation-image .image-label.predictions { color: var(--accent); }
+
+        /* Model Tabs for Multiple Models */
+        .model-tabs {
+            display: flex; gap: var(--space-2); margin-bottom: var(--space-4);
+            border-bottom: 1px solid var(--border-default); padding-bottom: var(--space-2);
+        }
+        .model-tab {
+            padding: var(--space-2) var(--space-4);
+            background: var(--bg-card); border: 1px solid var(--border-default);
+            border-radius: var(--radius-md); cursor: pointer;
+            font-size: 0.8125rem; font-weight: 600; color: var(--text-secondary);
+            transition: all 150ms;
+        }
+        .model-tab:hover { background: var(--bg-hover); color: var(--text-primary); }
+        .model-tab.active { background: var(--accent); border-color: var(--accent); color: white; }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <header class="header">
+            <div class="logo">
+                <div class="logo-icon">📊</div>
+                <div>
+                    <h1>Model Benchmark</h1>
+                    <p>Performance Validation Tool</p>
+                </div>
+            </div>
+        </header>
+
+        <div class="main">
+            <aside class="sidebar">
+                <div class="sidebar-section">
+                    <div class="section-title">Upload Models</div>
+                    <div class="upload-zone" id="uploadZone">
+                        <div class="upload-icon">📁</div>
+                        <div class="upload-text">Drop models here</div>
+                        <div class="upload-hint">Supports .pt and .onnx formats</div>
+                        <input type="file" class="file-input" id="modelInput" accept=".pt,.onnx" multiple>
+                    </div>
+                </div>
+
+                <div class="sidebar-section">
+                    <div class="section-title">Uploaded Models</div>
+                    <div class="model-list" id="modelList">
+                        <p style="color: var(--text-tertiary); text-align: center; padding: var(--space-4);">No models uploaded</p>
+                    </div>
+                </div>
+
+                <div class="sidebar-section">
+                    <div class="section-title">Benchmark Settings</div>
+                    <div class="setting-group">
+                        <label class="setting-label">Dataset Split</label>
+                        <select class="setting-select" id="datasetSplit">
+                            <option value="val">Validation Set</option>
+                            <option value="train">Training Set (Sample)</option>
+                            <option value="all">All Images</option>
+                        </select>
+                    </div>
+                    <div class="setting-group">
+                        <label class="setting-label">Image Count Limit</label>
+                        <input type="number" class="setting-input" id="imageLimit" value="100" min="10" max="1000">
+                    </div>
+                    <div class="setting-group">
+                        <label class="setting-label">Confidence Threshold</label>
+                        <input type="number" class="setting-input" id="confThreshold" value="0.25" min="0.01" max="1" step="0.01">
+                    </div>
+                    <div class="setting-group">
+                        <label class="setting-label">IoU Threshold</label>
+                        <input type="number" class="setting-input" id="iouThreshold" value="0.45" min="0.1" max="1" step="0.05">
+                    </div>
+                    <button class="btn btn-primary btn-block" id="startBenchmark" disabled>
+                        <span>▶</span> Start Benchmark
+                    </button>
+                </div>
+            </aside>
+
+            <main class="content">
+                <div id="welcomeState">
+                    <div style="text-align: center; padding: var(--space-12); color: var(--text-tertiary);">
+                        <div style="font-size: 5rem; margin-bottom: var(--space-6);">📊</div>
+                        <h2 style="color: var(--text-primary); margin-bottom: var(--space-4);">Model Benchmark Tool</h2>
+                        <p>Upload YOLO models (.pt and/or .onnx) to compare their performance<br>on your dataset with detailed metrics and visualizations.</p>
+                    </div>
+                </div>
+
+                <div id="benchmarkState" style="display: none;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-6);">
+                        <h2 style="font-size: 1.5rem; font-weight: 700;">Benchmark Results</h2>
+                        <span class="status-badge running" id="statusBadge">
+                            <span>⏳</span> Running...
+                        </span>
+                    </div>
+
+                    <div class="progress-container" id="progressContainer">
+                        <div class="progress-header">
+                            <span>Processing images...</span>
+                            <span id="progressText">0 / 100</span>
+                        </div>
+                        <div class="progress-bar">
+                            <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <div class="dashboard-grid" id="metricsDashboard">
+                        <div class="metric-card">
+                            <div class="metric-header">
+                                <span class="metric-icon">⚡</span>
+                                <span class="metric-title">Avg Inference Time</span>
+                            </div>
+                            <div class="metric-value" id="metricTime">--</div>
+                            <div class="metric-subtitle">milliseconds per image</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-header">
+                                <span class="metric-icon">🎯</span>
+                                <span class="metric-title">mAP@0.5</span>
+                            </div>
+                            <div class="metric-value" id="metricMap">--</div>
+                            <div class="metric-subtitle">mean Average Precision</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-header">
+                                <span class="metric-icon">📈</span>
+                                <span class="metric-title">Precision</span>
+                            </div>
+                            <div class="metric-value" id="metricPrecision">--</div>
+                            <div class="metric-subtitle">True positives / All detections</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-header">
+                                <span class="metric-icon">🔍</span>
+                                <span class="metric-title">Recall</span>
+                            </div>
+                            <div class="metric-value" id="metricRecall">--</div>
+                            <div class="metric-subtitle">True positives / All ground truth</div>
+                        </div>
+                    </div>
+
+                    <div class="chart-container">
+                        <div class="chart-title">Inference Time Comparison</div>
+                        <canvas id="timeChart" height="100"></canvas>
+                    </div>
+
+                    <div class="chart-container">
+                        <div class="chart-title">mAP by Class</div>
+                        <canvas id="mapChart" height="100"></canvas>
+                    </div>
+
+                    <div class="chart-container" style="overflow-x: auto;">
+                        <div class="chart-title">Detailed Comparison</div>
+                        <table class="comparison-table">
+                            <thead>
+                                <tr>
+                                    <th>Metric</th>
+                                    <th id="model1Header">Model 1</th>
+                                    <th id="model2Header">Model 2</th>
+                                    <th>Winner</th>
+                                </tr>
+                            </thead>
+                            <tbody id="comparisonBody">
+                                <!-- Populated by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Confusion Matrix Section -->
+                    <div class="chart-container" id="confusionMatrixSection" style="display: none;">
+                        <div class="chart-title">Confusion Matrix</div>
+                        <div class="label-swap-notice">
+                            <span class="notice-icon">⚠️</span>
+                        </div>
+                        <div class="image-grid confusion-grid" id="confusionMatrixGrid">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+
+                    <!-- Performance Curves Section -->
+                    <div class="chart-container" id="performanceCurvesSection" style="display: none;">
+                        <div class="chart-title">Performance Curves</div>
+                        <div class="image-grid curves-grid" id="performanceCurvesGrid">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+
+                    <!-- Validation Batch Images Section -->
+                    <div class="chart-container" id="validationImagesSection" style="display: none;">
+                        <div class="chart-title">Validation Samples</div>
+                        <div class="label-swap-notice">
+                            <span class="notice-icon">⚠️</span>
+                        </div>
+                        <div class="validation-comparison" id="validationImagesGrid">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+
+                    <div class="chart-container">
+                        <div class="chart-title">Benchmark Log</div>
+                        <div class="log-container" id="logContainer"></div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script>
+        // State
+        const state = {
+            models: [],
+            isRunning: false,
+            results: {},
+            currentPlotModel: null,
+            charts: {
+                time: null,
+                map: null
+            }
+        };
+
+        // DOM Elements
+        const els = {
+            uploadZone: document.getElementById('uploadZone'),
+            modelInput: document.getElementById('modelInput'),
+            modelList: document.getElementById('modelList'),
+            startBtn: document.getElementById('startBenchmark'),
+            welcomeState: document.getElementById('welcomeState'),
+            benchmarkState: document.getElementById('benchmarkState'),
+            progressFill: document.getElementById('progressFill'),
+            progressText: document.getElementById('progressText'),
+            logContainer: document.getElementById('logContainer')
+        };
+
+        // Upload handling
+        els.uploadZone.addEventListener('click', () => els.modelInput.click());
+        els.uploadZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            els.uploadZone.classList.add('dragover');
+        });
+        els.uploadZone.addEventListener('dragleave', () => els.uploadZone.classList.remove('dragover'));
+        els.uploadZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            els.uploadZone.classList.remove('dragover');
+            handleFiles(e.dataTransfer.files);
+        });
+        els.modelInput.addEventListener('change', (e) => handleFiles(e.target.files));
+
+        function handleFiles(files) {
+            Array.from(files).forEach(file => {
+                if (file.name.endsWith('.pt') || file.name.endsWith('.onnx')) {
+                    uploadModel(file);
+                }
+            });
+        }
+
+        async function uploadModel(file) {
+            const formData = new FormData();
+            formData.append('model', file);
+            formData.append('type', file.name.endsWith('.pt') ? 'pytorch' : 'onnx');
+
+            log(`Uploading ${file.name}...`, 'info');
+
+            try {
+                const resp = await fetch('/api/upload-model', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (resp.ok) {
+                    const data = await resp.json();
+                    state.models.push({
+                        id: data.id,
+                        name: file.name,
+                        type: file.name.endsWith('.pt') ? 'pt' : 'onnx',
+                        size: formatBytes(file.size),
+                        path: data.path
+                    });
+                    renderModels();
+                    log(`✓ Uploaded ${file.name}`, 'success');
+                } else {
+                    throw new Error('Upload failed');
+                }
+            } catch (e) {
+                log(`✗ Failed to upload ${file.name}: ${e.message}`, 'error');
+            }
+        }
+
+        function renderModels() {
+            if (state.models.length === 0) {
+                els.modelList.innerHTML = '<p style="color: var(--text-tertiary); text-align: center; padding: var(--space-4);">No models uploaded</p>';
+                els.startBtn.disabled = true;
+                return;
+            }
+
+            els.modelList.innerHTML = state.models.map((m, i) => `
+                <div class="model-card">
+                    <span class="model-icon">${m.type === 'pt' ? '🔥' : '🧊'}</span>
+                    <div class="model-info">
+                        <div class="model-name">${m.name}</div>
+                        <div class="model-meta">${m.size}</div>
+                    </div>
+                    <span class="model-type ${m.type}">${m.type.toUpperCase()}</span>
+                    <button class="model-remove" onclick="removeModel(${i})">×</button>
+                </div>
+            `).join('');
+
+            els.startBtn.disabled = state.models.length === 0;
+        }
+
+        function removeModel(index) {
+            state.models.splice(index, 1);
+            renderModels();
+        }
+
+        // Benchmark
+        els.startBtn.addEventListener('click', startBenchmark);
+
+        async function startBenchmark() {
+            if (state.models.length === 0) return;
+
+            state.isRunning = true;
+            els.welcomeState.style.display = 'none';
+            els.benchmarkState.style.display = 'block';
+            els.startBtn.disabled = true;
+            
+            // Clear previous logs and reset progress
+            els.logContainer.innerHTML = '';
+            els.progressFill.style.width = '0%';
+            els.progressText.textContent = '0 / 0';
+            document.getElementById('statusBadge').className = 'status-badge running';
+            document.getElementById('statusBadge').innerHTML = '<span>⏳</span> Running...';
+            
+            // Reset metric displays
+            document.getElementById('metricTime').textContent = '--';
+            document.getElementById('metricMap').textContent = '--';
+            document.getElementById('metricPrecision').textContent = '--';
+            document.getElementById('metricRecall').textContent = '--';
+            
+            // Hide plot sections from previous runs
+            document.getElementById('confusionMatrixSection').style.display = 'none';
+            document.getElementById('performanceCurvesSection').style.display = 'none';
+            document.getElementById('validationImagesSection').style.display = 'none';
+            state.currentPlotModel = null;
+
+            const settings = {
+                split: document.getElementById('datasetSplit').value,
+                limit: parseInt(document.getElementById('imageLimit').value),
+                conf: parseFloat(document.getElementById('confThreshold').value),
+                iou: parseFloat(document.getElementById('iouThreshold').value),
+                models: state.models.map(m => m.id)
+            };
+
+            log('Starting benchmark...', 'info');
+            log(`Settings: ${settings.limit} images from ${settings.split} split`, 'info');
+            log(`Confidence threshold: ${settings.conf}, IoU threshold: ${settings.iou}`, 'info');
+            log(`Models to benchmark: ${state.models.map(m => m.name).join(', ')}`, 'info');
+
+            try {
+                const resp = await fetch('/api/benchmark', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(settings)
+                });
+                
+                if (!resp.ok) {
+                    throw new Error(`Server error: ${resp.status} ${resp.statusText}`);
+                }
+
+                const reader = resp.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split('\n');
+                    buffer = lines.pop(); // Keep incomplete line in buffer
+                    
+                    lines.forEach(line => {
+                        if (line.trim()) {
+                            try {
+                                const data = JSON.parse(line);
+                                handleBenchmarkUpdate(data);
+                            } catch (e) {
+                                // Ignore parse errors for incomplete chunks
+                                console.warn('Failed to parse line:', line);
+                            }
+                        }
+                    });
+                }
+                
+                // Process any remaining data in buffer
+                if (buffer.trim()) {
+                    try {
+                        const data = JSON.parse(buffer);
+                        handleBenchmarkUpdate(data);
+                    } catch (e) {
+                        console.warn('Failed to parse remaining buffer:', buffer);
+                    }
+                }
+
+                document.getElementById('statusBadge').className = 'status-badge complete';
+                document.getElementById('statusBadge').innerHTML = '<span>✓</span> Complete';
+                log('Benchmark complete!', 'success');
+
+            } catch (e) {
+                log(`Benchmark failed: ${e.message}`, 'error');
+                document.getElementById('statusBadge').className = 'status-badge error';
+                document.getElementById('statusBadge').innerHTML = '<span>✗</span> Error';
+            } finally {
+                state.isRunning = false;
+                els.startBtn.disabled = false;
+            }
+        }
+
+        function handleBenchmarkUpdate(data) {
+            if (data.type === 'progress') {
+                const pct = (data.current / data.total) * 100;
+                els.progressFill.style.width = pct + '%';
+                els.progressText.textContent = `${data.current} / ${data.total}`;
+            } else if (data.type === 'metric') {
+                updateMetric(data);
+            } else if (data.type === 'log') {
+                log(data.message, data.level || 'info');
+            } else if (data.type === 'complete') {
+                displayResults(data.results);
+            } else if (data.type === 'error') {
+                log(data.message || 'Unknown error occurred', 'error');
+                document.getElementById('statusBadge').className = 'status-badge error';
+                document.getElementById('statusBadge').innerHTML = '<span>✗</span> Error';
+            }
+        }
+
+        function updateMetric(data) {
+            const metricMap = {
+                'avg_time': 'metricTime',
+                'map50': 'metricMap',
+                'precision': 'metricPrecision',
+                'recall': 'metricRecall'
+            };
+            
+            const el = document.getElementById(metricMap[data.metric]);
+            if (el) {
+                el.textContent = typeof data.value === 'number' ? data.value.toFixed(3) : data.value;
+            }
+        }
+
+        function displayResults(results) {
+            // Store results in state for later reference
+            state.results = results;
+            
+            // Update comparison table
+            const tbody = document.getElementById('comparisonBody');
+            const models = Object.keys(results);
+            
+            if (models.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: var(--text-tertiary);">No results available</td></tr>';
+                return;
+            }
+            
+            if (models.length === 1) {
+                // Single model - show metrics without comparison
+                document.getElementById('model1Header').textContent = models[0];
+                document.getElementById('model2Header').textContent = '-';
+                
+                const metrics = ['mAP@0.5', 'mAP@0.5:0.95', 'Precision', 'Recall', 'Avg Time (ms)'];
+                tbody.innerHTML = metrics.map(m => {
+                    const v1 = results[models[0]][m];
+                    return `
+                        <tr>
+                            <td><strong>${m}</strong></td>
+                            <td class="winner">${typeof v1 === 'number' ? v1.toFixed(4) : v1}</td>
+                            <td style="color: var(--text-tertiary);">-</td>
+                            <td class="winner">${models[0]}</td>
+                        </tr>
+                    `;
+                }).join('');
+            } else {
+                // Multiple models - show comparison
+                document.getElementById('model1Header').textContent = models[0];
+                document.getElementById('model2Header').textContent = models[1];
+
+                const metrics = ['mAP@0.5', 'mAP@0.5:0.95', 'Precision', 'Recall', 'Avg Time (ms)'];
+                tbody.innerHTML = metrics.map(m => {
+                    const v1 = results[models[0]][m];
+                    const v2 = results[models[1]][m];
+                    const isTime = m.includes('Time');
+                    const winner = isTime ? (v1 < v2 ? models[0] : models[1]) : (v1 > v2 ? models[0] : models[1]);
+                    
+                    return `
+                        <tr>
+                            <td><strong>${m}</strong></td>
+                            <td class="${winner === models[0] ? 'winner' : 'loser'}">${typeof v1 === 'number' ? v1.toFixed(4) : v1}</td>
+                            <td class="${winner === models[1] ? 'winner' : 'loser'}">${typeof v2 === 'number' ? v2.toFixed(4) : v2}</td>
+                            <td class="winner">${winner}</td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            // Create charts
+            createCharts(results);
+            
+            // Display validation plots and images
+            displayValidationPlots(results);
+        }
+
+        // Label swapping mapping - the model was trained with swapped labels
+        const LABEL_SWAP = {
+            'old': 'Mercosul (New)',
+            'new': 'Brazilian (Old)',
+            // Also handle capitalized versions
+            'Old': 'Mercosul (New)',
+            'New': 'Brazilian (Old)'
+        };
+
+        function swapLabel(label) {
+            return LABEL_SWAP[label] || label;
+        }
+
+        function encodePathForAPI(path) {
+            // Base64 URL-safe encode the directory path for safe URL transmission
+            // btoa gives standard base64, we need to convert to URL-safe variant
+            const base64 = btoa(path);
+            // Replace + with -, / with _, and keep = for padding (server handles it)
+            return base64.replace(/\+/g, '-').replace(/\//g, '_');
+        }
+
+        function displayValidationPlots(results) {
+            const models = Object.keys(results);
+            if (models.length === 0) return;
+
+            // Get the first model with a save_dir (or show tabs for multiple)
+            const modelsWithPlots = models.filter(m => results[m].save_dir);
+            
+            if (modelsWithPlots.length === 0) {
+                log('No validation plots available (save_dir not found)', 'info');
+                return;
+            }
+
+            // Store current model for plot viewing
+            state.currentPlotModel = modelsWithPlots[0];
+
+            // Build the plots for the first model (or add tabs for multiple)
+            displayPlotsForModel(results[state.currentPlotModel], state.currentPlotModel);
+        }
+
+        function displayPlotsForModel(modelResult, modelName) {
+            const saveDir = modelResult.save_dir;
+            if (!saveDir) return;
+
+            const encodedDir = encodePathForAPI(saveDir);
+
+            // === Confusion Matrix Section ===
+            const confusionSection = document.getElementById('confusionMatrixSection');
+            const confusionGrid = document.getElementById('confusionMatrixGrid');
+            
+            const confusionPlots = [
+                { file: 'confusion_matrix.png', title: 'Confusion Matrix (Counts)' },
+                { file: 'confusion_matrix_normalized.png', title: 'Confusion Matrix (Normalized)' }
+            ];
+
+            confusionGrid.innerHTML = confusionPlots.map(plot => `
+                <div class="plot-card">
+                    <img src="/api/benchmark-images/${encodedDir}/${plot.file}" 
+                         alt="${plot.title}"
+                         onerror="this.parentElement.style.display='none'">
+                    <div class="plot-title">${plot.title}</div>
+                </div>
+            `).join('');
+            confusionSection.style.display = 'block';
+
+            // === Performance Curves Section ===
+            const curvesSection = document.getElementById('performanceCurvesSection');
+            const curvesGrid = document.getElementById('performanceCurvesGrid');
+            
+            const curvePlots = [
+                { file: 'BoxF1_curve.png', title: 'F1 Score Curve' },
+                { file: 'BoxP_curve.png', title: 'Precision Curve' },
+                { file: 'BoxR_curve.png', title: 'Recall Curve' },
+                { file: 'BoxPR_curve.png', title: 'Precision-Recall Curve' }
+            ];
+
+            curvesGrid.innerHTML = curvePlots.map(plot => `
+                <div class="plot-card">
+                    <img src="/api/benchmark-images/${encodedDir}/${plot.file}" 
+                         alt="${plot.title}"
+                         onerror="this.parentElement.style.display='none'">
+                    <div class="plot-title">${plot.title}</div>
+                </div>
+            `).join('');
+            curvesSection.style.display = 'block';
+
+            // === Validation Batch Images Section ===
+            const valSection = document.getElementById('validationImagesSection');
+            const valGrid = document.getElementById('validationImagesGrid');
+            
+            // YOLO generates val_batchX_labels.jpg and val_batchX_pred.jpg
+            // We'll try to load batch 0, 1, 2
+            const batches = [0, 1, 2];
+            
+            valGrid.innerHTML = batches.map(batch => `
+                <div class="validation-pair" id="valBatch${batch}">
+                    <div class="pair-title">Validation Batch ${batch}</div>
+                    <div class="validation-image">
+                        <span class="image-label ground-truth">Ground Truth Labels</span>
+                        <img src="/api/benchmark-images/${encodedDir}/val_batch${batch}_labels.jpg" 
+                             alt="Batch ${batch} Labels"
+                             onerror="document.getElementById('valBatch${batch}').style.display='none'">
+                    </div>
+                    <div class="validation-image">
+                        <span class="image-label predictions">Model Predictions</span>
+                        <img src="/api/benchmark-images/${encodedDir}/val_batch${batch}_pred.jpg" 
+                             alt="Batch ${batch} Predictions"
+                             onerror="document.getElementById('valBatch${batch}').style.display='none'">
+                    </div>
+                </div>
+            `).join('');
+            valSection.style.display = 'block';
+
+            log(`Loaded validation plots from: ${saveDir}`, 'success');
+        }
+
+        function createCharts(results) {
+            const models = Object.keys(results);
+            
+            if (models.length === 0) return;
+            
+            // Destroy existing charts to prevent canvas reuse errors
+            if (state.charts.time) {
+                state.charts.time.destroy();
+                state.charts.time = null;
+            }
+            if (state.charts.map) {
+                state.charts.map.destroy();
+                state.charts.map = null;
+            }
+            
+            // Generate colors for multiple models
+            const colors = ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4'];
+            const bgColors = [
+                'rgba(99,102,241,0.2)', 'rgba(16,185,129,0.2)', 'rgba(245,158,11,0.2)',
+                'rgba(239,68,68,0.2)', 'rgba(139,92,246,0.2)', 'rgba(6,182,212,0.2)'
+            ];
+            
+            // Time chart
+            state.charts.time = new Chart(document.getElementById('timeChart'), {
+                type: 'bar',
+                data: {
+                    labels: models,
+                    datasets: [{
+                        label: 'Inference Time (ms)',
+                        data: models.map(m => results[m]['Avg Time (ms)']),
+                        backgroundColor: models.map((_, i) => colors[i % colors.length]),
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.1)' } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+
+            // mAP chart
+            state.charts.map = new Chart(document.getElementById('mapChart'), {
+                type: 'radar',
+                data: {
+                    labels: ['mAP@0.5', 'mAP@0.75', 'mAP@0.5:0.95', 'Precision', 'Recall'],
+                    datasets: models.map((m, i) => ({
+                        label: m,
+                        data: [
+                            results[m]['mAP@0.5'],
+                            results[m]['mAP@0.75'] || 0,
+                            results[m]['mAP@0.5:0.95'],
+                            results[m]['Precision'],
+                            results[m]['Recall']
+                        ],
+                        borderColor: colors[i % colors.length],
+                        backgroundColor: bgColors[i % bgColors.length]
+                    }))
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        r: {
+                            beginAtZero: true,
+                            max: 1,
+                            grid: { color: 'rgba(255,255,255,0.1)' },
+                            pointLabels: { color: '#94a3b8' }
+                        }
+                    }
+                }
+            });
+        }
+
+        function log(message, level = 'info') {
+            const line = document.createElement('div');
+            line.className = `log-line ${level}`;
+            line.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            els.logContainer.appendChild(line);
+            els.logContainer.scrollTop = els.logContainer.scrollHeight;
+        }
+
+        function formatBytes(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+    </script>
+    <script src="/shared-nav.js"></script>
+</body>
+</html>

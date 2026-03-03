@@ -1,0 +1,1848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>YOLO Label Fixer - Batch Annotation Review</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-50: #eff6ff; --primary-100: #dbeafe; --primary-200: #bfdbfe;
+            --primary-300: #93c5fd; --primary-400: #60a5fa; --primary-500: #3b82f6;
+            --accent: #6366f1; --accent-hover: #818cf8; --accent-light: rgba(99, 102, 241, 0.15);
+            --success: #10b981; --success-light: rgba(16, 185, 129, 0.15);
+            --warning: #f59e0b; --warning-light: rgba(245, 158, 11, 0.15);
+            --danger: #ef4444; --danger-light: rgba(239, 68, 68, 0.15);
+            --info: #06b6d4; --info-light: rgba(6, 182, 212, 0.15);
+            --bg-base: #0f1115; --bg-elevated: #181a20; --bg-surface: #1f2128;
+            --bg-card: #252830; --bg-hover: #2a2d36; --bg-active: #323642;
+            --border-subtle: rgba(255, 255, 255, 0.06); --border-default: rgba(255, 255, 255, 0.1);
+            --text-primary: #f8fafc; --text-secondary: #94a3b8; --text-tertiary: #64748b;
+            --radius-sm: 6px; --radius-md: 8px; --radius-lg: 12px; --radius-xl: 16px;
+            --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 0.75rem; --space-4: 1rem;
+            --space-5: 1.25rem; --space-6: 1.5rem; --space-8: 2rem;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg-base); color: var(--text-primary); height: 100vh; overflow: hidden; font-size: 14px; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg-elevated); }
+        ::-webkit-scrollbar-thumb { background: var(--bg-hover); border-radius: var(--radius-full); }
+
+        .app { display: flex; flex-direction: column; height: 100vh; }
+
+        /* Header */
+        .header {
+            height: 64px; background: var(--bg-elevated); border-bottom: 1px solid var(--border-default);
+            display: flex; align-items: center; justify-content: space-between; padding: 0 var(--space-6);
+        }
+        .logo { display: flex; align-items: center; gap: var(--space-3); }
+        .logo-icon { width: 40px; height: 40px; background: linear-gradient(135deg, var(--accent) 0%, var(--primary-500) 100%); border-radius: var(--radius-lg); display: flex; align-items: center; justify-content: center; font-size: 20px; }
+        .logo h1 { font-size: 1.125rem; font-weight: 700; }
+        .logo p { font-size: 0.75rem; color: var(--text-tertiary); }
+        .nav-links { display: flex; gap: var(--space-4); }
+        .nav-link { color: var(--text-secondary); text-decoration: none; font-size: 0.875rem; font-weight: 500; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); transition: all 150ms; }
+        .nav-link:hover, .nav-link.active { color: var(--text-primary); background: var(--bg-hover); }
+
+        /* Main Layout */
+        .main { flex: 1; display: flex; overflow: hidden; }
+        .sidebar { width: 320px; background: var(--bg-elevated); border-right: 1px solid var(--border-default); overflow-y: auto; }
+        .content { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+
+        /* Sidebar Sections */
+        .sidebar-section { padding: var(--space-5); border-bottom: 1px solid var(--border-subtle); }
+        .section-title { font-size: 0.75rem; font-weight: 700; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: var(--space-4); }
+
+        /* Stats */
+        .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+        .stat-card { background: var(--bg-card); border: 1px solid var(--border-default); border-radius: var(--radius-lg); padding: var(--space-4); }
+        .stat-value { font-size: 1.5rem; font-weight: 700; }
+        .stat-value.success { color: var(--success); }
+        .stat-value.warning { color: var(--warning); }
+        .stat-label { font-size: 0.75rem; color: var(--text-tertiary); margin-top: var(--space-1); }
+
+        /* Filter Controls */
+        .filter-group { margin-bottom: var(--space-4); }
+        .filter-label { font-size: 0.8125rem; font-weight: 600; color: var(--text-secondary); margin-bottom: var(--space-2); display: block; }
+        .filter-select, .filter-input {
+            width: 100%; padding: var(--space-3); background: var(--bg-card); border: 1px solid var(--border-default);
+            color: var(--text-primary); border-radius: var(--radius-md); font-size: 0.875rem;
+        }
+        .filter-select:focus { outline: none; border-color: var(--accent); }
+
+        /* Sort Options */
+        .sort-options { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+        .sort-btn {
+            padding: var(--space-2) var(--space-3); background: var(--bg-card); border: 1px solid var(--border-default);
+            border-radius: var(--radius-md); color: var(--text-secondary); font-size: 0.75rem; font-weight: 600;
+            cursor: pointer; transition: all 150ms;
+        }
+        .sort-btn:hover { border-color: var(--accent); color: var(--text-primary); }
+        .sort-btn.active { background: var(--accent); border-color: var(--accent); color: white; }
+
+        /* Batch Actions */
+        .batch-actions { display: flex; flex-direction: column; gap: var(--space-3); }
+        .batch-btn {
+            padding: var(--space-4); background: var(--bg-card); border: 1px solid var(--border-default);
+            border-radius: var(--radius-lg); cursor: pointer; transition: all 150ms;
+            display: flex; align-items: center; gap: var(--space-3);
+        }
+        .batch-btn:hover { border-color: var(--accent); background: var(--accent-light); }
+        .batch-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .batch-btn-icon { font-size: 1.25rem; }
+        .batch-btn-content { text-align: left; }
+        .batch-btn-title { font-weight: 600; font-size: 0.875rem; }
+        .batch-btn-desc { font-size: 0.75rem; color: var(--text-tertiary); }
+
+        /* Button Styles */
+        .btn {
+            padding: var(--space-2) var(--space-4);
+            background: var(--bg-card);
+            border: 1px solid var(--border-default);
+            border-radius: var(--radius-md);
+            color: var(--text-primary);
+            font-size: 0.875rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 150ms;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: var(--space-2);
+        }
+        .btn:hover { background: var(--bg-hover); border-color: var(--accent); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: white;
+        }
+        .btn-primary:hover { background: var(--accent-hover); }
+        .btn-block { width: 100%; }
+
+        /* AI Model Upload */
+        .model-status {
+            display: flex; align-items: center; gap: var(--space-3);
+            padding: var(--space-4); background: var(--bg-card);
+            border: 1px solid var(--border-default); border-radius: var(--radius-lg);
+            margin-bottom: var(--space-4);
+        }
+        .model-status.loaded { border-color: var(--success); background: var(--success-light); }
+        .model-status-icon { font-size: 1.5rem; }
+        .model-status-text { flex: 1; }
+        .model-status-title { font-weight: 600; font-size: 0.9375rem; }
+        .model-status-desc { font-size: 0.75rem; color: var(--text-tertiary); margin-top: 2px; }
+
+        .upload-zone {
+            border: 2px dashed var(--border-default); border-radius: var(--radius-xl);
+            padding: var(--space-6); text-align: center; transition: all 150ms;
+            cursor: pointer; background: var(--bg-card);
+        }
+        .upload-zone:hover { border-color: var(--accent); background: var(--accent-light); }
+        .upload-icon { font-size: 2.5rem; margin-bottom: var(--space-3); }
+        .upload-text { font-weight: 600; }
+        .upload-hint { font-size: 0.8125rem; color: var(--text-tertiary); margin-top: var(--space-1); }
+        .file-input { display: none; }
+
+        /* Settings */
+        .setting-group { margin-bottom: var(--space-4); }
+        .setting-label {
+            display: block; font-size: 0.8125rem; font-weight: 600;
+            color: var(--text-secondary); margin-bottom: var(--space-2);
+        }
+        .slider-container { display: flex; align-items: center; gap: var(--space-3); }
+        .slider {
+            flex: 1; -webkit-appearance: none; height: 6px;
+            background: var(--bg-hover); border-radius: var(--radius-full); outline: none;
+        }
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none; width: 18px; height: 18px;
+            background: var(--accent); border-radius: 50%; cursor: pointer;
+        }
+        .slider::-moz-range-thumb {
+            width: 18px; height: 18px;
+            background: var(--accent); border-radius: 50%; cursor: pointer; border: none;
+        }
+        .slider-value {
+            min-width: 50px; text-align: right; font-weight: 600; color: var(--accent);
+        }
+
+        /* Content Header */
+        .content-header {
+            padding: var(--space-4) var(--space-6); background: var(--bg-surface); border-bottom: 1px solid var(--border-default);
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .selection-info { display: flex; align-items: center; gap: var(--space-4); }
+        .selection-count { font-size: 0.9375rem; }
+        .selection-count strong { color: var(--accent); }
+
+        /* Annotation Grid */
+        .annotation-grid {
+            flex: 1; overflow-y: auto; padding: var(--space-6);
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: var(--space-5);
+        }
+
+        /* Annotation Card */
+        .annotation-card {
+            background: var(--bg-card); border: 2px solid var(--border-default); border-radius: var(--radius-xl);
+            overflow: hidden; transition: all 150ms; position: relative;
+            min-height: 200px;
+        }
+        .annotation-card:hover { border-color: var(--border-strong); transform: translateY(-2px); }
+        .annotation-card.selected { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-light); }
+        .annotation-card.approved { border-color: var(--success); }
+        .annotation-card.rejected { border-color: var(--danger); opacity: 0.7; }
+        .annotation-card.ai-mismatch {
+            border-color: var(--warning);
+            box-shadow: 0 0 0 3px var(--warning-light);
+            animation: pulse-warning 2s infinite;
+        }
+        @keyframes pulse-warning {
+            0%, 100% { box-shadow: 0 0 0 3px var(--warning-light); }
+            50% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0.3); }
+        }
+        
+        /* AI Badge */
+        .ai-badge {
+            position: absolute;
+            top: var(--space-3);
+            right: var(--space-3);
+            background: linear-gradient(135deg, #06b6d4, #6366f1);
+            color: white;
+            padding: var(--space-2) var(--space-3);
+            border-radius: var(--radius-lg);
+            font-size: 0.75rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: var(--space-2);
+            z-index: 5;
+        }
+        .ai-badge.mismatch {
+            background: linear-gradient(135deg, #f59e0b, #ef4444);
+            animation: blink-warning 1.5s infinite;
+        }
+        @keyframes blink-warning {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        .ai-conf-bar {
+            width: 40px;
+            height: 4px;
+            background: rgba(255,255,255,0.3);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+        .ai-conf-fill {
+            height: 100%;
+            background: white;
+            border-radius: 2px;
+        }
+
+        .annotation-checkbox {
+            position: absolute; top: var(--space-3); left: var(--space-3);
+            width: 24px; height: 24px; z-index: 10;
+            appearance: none; background: var(--bg-elevated); border: 2px solid var(--border-strong);
+            border-radius: var(--radius-md); cursor: pointer;
+        }
+        .annotation-checkbox:checked { background: var(--accent); border-color: var(--accent); }
+        .annotation-checkbox:checked::after { content: "✓"; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: white; font-size: 14px; font-weight: 700; }
+
+        .annotation-image-container {
+            height: 140px; background: var(--bg-base); 
+            position: relative; overflow: hidden;
+            cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .annotation-image-container.crop-view {
+            background: var(--bg-elevated);
+        }
+        .annotation-image-container.crop-view .annotation-image {
+            object-fit: cover;
+            width: 100%;
+            height: 100%;
+        }
+        .annotation-image-container.no-image {
+            background: var(--bg-hover);
+        }
+        .annotation-image-container.no-image::after {
+            content: "🖼️"; font-size: 2rem; color: var(--text-tertiary);
+        }
+        .annotation-image {
+            max-width: 100%; max-height: 100%;
+            object-fit: contain;
+            display: block;
+        }
+        .annotation-bbox-overlay {
+            position: absolute; border: 2px solid; pointer-events: none;
+            box-sizing: border-box;
+        }
+        .issue-badge {
+            position: absolute; top: 4px; right: 4px;
+            background: var(--warning); color: #000;
+            padding: 2px 6px; border-radius: 4px;
+            font-size: 0.7rem; font-weight: 700;
+        }
+
+        .annotation-info { padding: var(--space-4); }
+        .annotation-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-3); }
+        .annotation-class {
+            display: flex; align-items: center; gap: var(--space-2); font-weight: 700; font-size: 0.9375rem;
+        }
+        .annotation-class-indicator { width: 10px; height: 10px; border-radius: 50%; }
+
+        .annotation-confidence {
+            display: flex; align-items: center; gap: var(--space-1);
+            padding: var(--space-1) var(--space-3); border-radius: var(--radius-full);
+            font-size: 0.75rem; font-weight: 700;
+        }
+        .annotation-confidence.high { background: var(--success-light); color: var(--success); }
+        .annotation-confidence.medium { background: var(--warning-light); color: var(--warning); }
+        .annotation-confidence.low { background: var(--danger-light); color: var(--danger); }
+
+        .annotation-meta { font-size: 0.8125rem; color: var(--text-tertiary); margin-bottom: var(--space-3); }
+        .annotation-filename { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        .annotation-actions { display: flex; gap: var(--space-2); }
+        .annotation-action-btn {
+            flex: 1; padding: var(--space-2); border: 1px solid var(--border-default);
+            background: var(--bg-hover); color: var(--text-secondary); cursor: pointer;
+            border-radius: var(--radius-md); font-size: 0.8125rem; font-weight: 600;
+            transition: all 150ms; display: flex; align-items: center; justify-content: center; gap: var(--space-1);
+        }
+        .annotation-action-btn:hover { background: var(--bg-active); color: var(--text-primary); }
+        .annotation-action-btn.approve { border-color: var(--success); color: var(--success); }
+        .annotation-action-btn.approve:hover { background: var(--success); color: white; }
+        .annotation-action-btn.reject { border-color: var(--danger); color: var(--danger); }
+        .annotation-action-btn.reject:hover { background: var(--danger); color: white; }
+        .annotation-action-btn.swap { border-color: var(--accent); color: var(--accent); }
+        .annotation-action-btn.swap:hover { background: var(--accent); color: white; }
+
+        /* Status Badge */
+        .status-badge {
+            position: absolute; top: var(--space-3); right: var(--space-3);
+            padding: var(--space-1) var(--space-3); border-radius: var(--radius-full);
+            font-size: 0.6875rem; font-weight: 700; text-transform: uppercase;
+        }
+        .status-badge.pending { background: var(--warning-light); color: var(--warning); }
+        .status-badge.approved { background: var(--success-light); color: var(--success); }
+        .status-badge.rejected { background: var(--danger-light); color: var(--danger); }
+
+        /* Empty State */
+        .empty-state {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            height: 100%; color: var(--text-tertiary); text-align: center; padding: var(--space-12);
+        }
+        .empty-state-icon { font-size: 5rem; margin-bottom: var(--space-6); opacity: 0.5; }
+        .empty-state h3 { color: var(--text-primary); font-size: 1.5rem; margin-bottom: var(--space-3); }
+
+        /* Loading Overlay */
+        .loading-overlay {
+            display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(15, 17, 21, 0.9); z-index: 300; flex-direction: column;
+            justify-content: center; align-items: center; gap: var(--space-6);
+        }
+        .loading-overlay.active { display: flex; }
+        .spinner { width: 56px; height: 56px; border: 3px solid var(--border-default); border-top-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Preview Modal */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.8); backdrop-filter: blur(4px); z-index: 200; }
+        .modal-overlay.active { display: block; }
+        .modal { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: var(--bg-elevated); border: 1px solid var(--border-default); border-radius: var(--radius-xl); max-width: 900px; width: 90%; max-height: 85vh; overflow: hidden; z-index: 210; }
+        .modal.active { display: block; }
+        .modal-header { padding: var(--space-5); border-bottom: 1px solid var(--border-default); display: flex; justify-content: space-between; align-items: center; }
+        .modal-title { font-size: 1.125rem; font-weight: 700; }
+        .modal-close { width: 36px; height: 36px; border-radius: var(--radius-md); border: none; background: var(--bg-hover); color: var(--text-secondary); cursor: pointer; font-size: 1.25rem; }
+        .modal-close:hover { background: var(--danger-light); color: var(--danger); }
+        .modal-content { padding: var(--space-5); overflow-y: auto; max-height: 60vh; }
+        .modal-image { width: 100%; border-radius: var(--radius-lg); margin-bottom: var(--space-4); }
+
+        /* Progress Bar */
+        .progress-container { padding: var(--space-4) var(--space-6); background: var(--bg-surface); border-bottom: 1px solid var(--border-default); }
+        .progress-header { display: flex; justify-content: space-between; margin-bottom: var(--space-2); font-size: 0.8125rem; }
+        .progress-bar { height: 6px; background: var(--bg-hover); border-radius: var(--radius-full); overflow: hidden; }
+        .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-hover)); transition: width 300ms ease; }
+
+        /* Select All Bar */
+        .select-bar { padding: var(--space-3) var(--space-6); background: var(--bg-card); border-bottom: 1px solid var(--border-default); display: flex; align-items: center; gap: var(--space-4); }
+        .select-all-checkbox { appearance: none; width: 20px; height: 20px; border: 2px solid var(--border-strong); border-radius: var(--radius-sm); cursor: pointer; position: relative; }
+        .select-all-checkbox:checked { background: var(--accent); border-color: var(--accent); }
+        .select-all-checkbox:checked::after { content: "✓"; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: white; font-size: 12px; font-weight: 700; }
+        .select-all-label { font-size: 0.875rem; font-weight: 600; }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <header class="header">
+            <div class="logo">
+                <div class="logo-icon">🔧</div>
+                <div>
+                    <h1>Label Fixer</h1>
+                    <p>Batch Annotation Review & Correction</p>
+                </div>
+            </div>
+        </header>
+
+        <div class="main">
+            <aside class="sidebar">
+                <div class="sidebar-section">
+                    <div class="section-title">AI Assistant</div>
+                    
+                    <div class="model-status" id="modelStatus">
+                        <span class="model-status-icon">📦</span>
+                        <div class="model-status-text">
+                            <div class="model-status-title">No Model Loaded</div>
+                            <div class="model-status-desc">Upload YOLOv8-cls model for AI assistance</div>
+                        </div>
+                    </div>
+
+                    <div class="upload-zone" id="modelUploadZone">
+                        <div class="upload-icon">🔥</div>
+                        <div class="upload-text">Drop model here</div>
+                        <div class="upload-hint">best.pt file</div>
+                        <input type="file" class="file-input" id="modelInput" accept=".pt">
+                    </div>
+
+                    <div class="setting-group" id="aiSettings" style="display: none; margin-top: var(--space-4);">
+                        <label class="setting-label">AI Confidence Threshold</label>
+                        <div class="slider-container">
+                            <input type="range" class="slider" id="confThreshold" min="50" max="99" value="80">
+                            <span class="slider-value" id="confValue">80%</span>
+                        </div>
+                    </div>
+
+                    <button class="btn btn-primary btn-block" id="runAiScanBtn" disabled style="margin-top: var(--space-4);">
+                        <span>🤖</span> Run AI Scan
+                    </button>
+                </div>
+
+                <div class="sidebar-section">
+                    <div class="section-title">Statistics</div>
+                    <div class="stats-grid">
+                        <!-- Dynamic class stats will be inserted here by updateStats() -->
+                        <div class="stat-card">
+                            <div class="stat-value warning" id="countPending">0</div>
+                            <div class="stat-label">Pending</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value success" id="countApproved">0</div>
+                            <div class="stat-label">Approved</div>
+                        </div>
+                    </div>
+                    
+                    <div id="aiStats" style="display: none; margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--border-subtle);">
+                        <div class="section-title">AI Scan Results</div>
+                        <div class="stats-grid">
+                            <div class="stat-card">
+                                <div class="stat-value success" id="aiMatches">0</div>
+                                <div class="stat-label">AI Matches</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-value warning" id="aiMismatches">0</div>
+                                <div class="stat-label">Mismatches</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="sidebar-section">
+                    <div class="section-title">Filter & Sort</div>
+                    <div class="filter-group">
+                        <label class="filter-label">Show Annotations</label>
+                        <select class="filter-select" id="filterClass">
+                            <option value="all">All Classes</option>
+                            <!-- Dynamic class filters will be populated in init() -->
+                            <option value="conflict">Conflicting labels</option>
+                        </select>
+                    </div>
+                    
+                    <div class="filter-group" id="aiFilterGroup" style="display: none;">
+                        <label class="filter-label">AI Results</label>
+                        <select class="filter-select" id="filterAi">
+                            <option value="all">All Results</option>
+                            <option value="mismatch">Mismatches Only</option>
+                            <option value="match">Matches Only</option>
+                            <option value="highconf">High Confidence (>90%)</option>
+                        </select>
+                    </div>
+                    
+                    <div class="filter-group">
+                        <label class="filter-label">Sort By</label>
+                        <select class="filter-select" id="sortBy">
+                            <option value="name">Filename</option>
+                            <option value="class">Class ID</option>
+                            <option value="ai-conf-desc" id="sortAiConf" style="display: none;">AI Confidence (High → Low)</option>
+                            <option value="ai-mismatch" id="sortAiMismatch" style="display: none;">Mismatches First</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="sidebar-section">
+                    <div class="section-title">Batch Actions</div>
+                    <div class="batch-actions">
+                        <button class="batch-btn" id="batchApprove" disabled>
+                            <span class="batch-btn-icon">✓</span>
+                            <div class="batch-btn-content">
+                                <div class="batch-btn-title">Approve Selected</div>
+                                <div class="batch-btn-desc">Keep current labels</div>
+                            </div>
+                        </button>
+                        <button class="batch-btn" id="batchSwap" disabled>
+                            <span class="batch-btn-icon">🔄</span>
+                            <div class="batch-btn-content">
+                                <div class="batch-btn-title">Swap Selected</div>
+                                <div class="batch-btn-desc">Reclassify selected annotations</div>
+                            </div>
+                        </button>
+                        <button class="batch-btn" id="batchSwapAllOld">
+                            <span class="batch-btn-icon">⏩</span>
+                            <div class="batch-btn-content">
+                                <div class="batch-btn-title">Reclassify Class A → B</div>
+                                <div class="batch-btn-desc">Reclassify all annotations of one class</div>
+                            </div>
+                        </button>
+                        <button class="batch-btn" id="batchSwapAllNew">
+                            <span class="batch-btn-icon">⏪</span>
+                            <div class="batch-btn-content">
+                                <div class="batch-btn-title">Reclassify Class B → A</div>
+                                <div class="batch-btn-desc">Reclassify all annotations of one class</div>
+                            </div>
+                        </button>
+                        <button class="batch-btn" id="batchDeleteImages" disabled style="border-color: var(--danger);">
+                            <span class="batch-btn-icon">🗑️</span>
+                            <div class="batch-btn-content">
+                                <div class="batch-btn-title" style="color: var(--danger);">Delete Selected Images</div>
+                                <div class="batch-btn-desc">Remove images from dataset</div>
+                            </div>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="sidebar-section">
+                    <button class="btn btn-primary" style="width: 100%;" id="saveBtn" disabled>
+                        <span>💾</span> Save All Changes
+                    </button>
+                </div>
+
+                <div class="sidebar-section">
+                    <div class="section-title">Maintenance</div>
+                    <button class="batch-btn" id="regenerateManifest" style="border-color: var(--warning);">
+                        <span class="batch-btn-icon">🔄</span>
+                        <div class="batch-btn-content">
+                            <div class="batch-btn-title" style="color: var(--warning);">Regenerate Manifest</div>
+                            <div class="batch-btn-desc">Rescan dataset from disk</div>
+                        </div>
+                    </button>
+                </div>
+            </aside>
+
+            <main class="content">
+                <div class="progress-container" id="progressContainer" style="display: none;">
+                    <div class="progress-header">
+                        <span>Loading annotations...</span>
+                        <span id="progressText">0 / 0</span>
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <div class="content-header">
+                    <div class="selection-info">
+                        <span class="selection-count">Showing <strong id="showingCount">0</strong> annotations</span>
+                        <span class="selection-count" id="selectedCount" style="display: none;">| <strong id="selectedNum">0</strong> selected</span>
+                    </div>
+                    <div style="display: flex; gap: var(--space-3);">
+                        <button class="btn" id="viewToggleBtn" onclick="toggleViewMode()" title="Toggle between crop and full image view">
+                            🔍 Show Full Image
+                        </button>
+                        <button class="btn" onclick="hardRefresh()" title="Reload data from server">
+            🔄 Refresh Data
+                        </button>
+                    </div>
+                </div>
+
+                <div class="select-bar">
+                    <input type="checkbox" class="select-all-checkbox" id="selectAll">
+                    <label class="select-all-label" for="selectAll">Select all on page</label>
+                    <button class="btn" id="selectPageBtn" style="margin-left: auto;">
+                        ☑️ Select All on Page
+                    </button>
+                </div>
+
+                <div class="annotation-grid" id="annotationGrid">
+                    <div class="empty-state">
+                        <div class="empty-state-icon">🔧</div>
+                        <h3>Loading annotations...</h3>
+                        <p>Please wait while we load the dataset</p>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Preview Modal -->
+    <div class="modal-overlay" id="modalOverlay"></div>
+    <div class="modal" id="previewModal">
+        <div class="modal-header">
+            <div class="modal-title">Annotation Preview</div>
+            <button class="modal-close" id="modalClose">×</button>
+        </div>
+        <div class="modal-content" id="modalContent"></div>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div class="modal-overlay" id="deleteModalOverlay"></div>
+    <div class="modal" id="deleteModal" style="max-width: 500px;">
+        <div class="modal-header">
+            <div class="modal-title" style="color: var(--danger);">⚠️ Confirm Deletion</div>
+            <button class="modal-close" id="deleteModalClose">×</button>
+        </div>
+        <div class="modal-content">
+            <p style="margin-bottom: var(--space-4); color: var(--text-secondary);">
+                You are about to delete <strong id="deleteCount" style="color: var(--danger);">0</strong> image(s) and their associated label files.
+            </p>
+            <p style="margin-bottom: var(--space-4); color: var(--text-tertiary); font-size: 0.875rem;">
+                This action <strong>cannot be undone</strong>. The following files will be permanently removed:
+            </p>
+            <div id="deleteFileList" style="max-height: 200px; overflow-y: auto; background: var(--bg-base); padding: var(--space-3); border-radius: var(--radius-md); margin-bottom: var(--space-4); font-family: monospace; font-size: 0.75rem; color: var(--text-secondary);"></div>
+            <div style="display: flex; gap: var(--space-3); justify-content: flex-end;">
+                <button class="btn" id="deleteModalCancel" style="background: var(--bg-hover);">Cancel</button>
+                <button class="btn" id="deleteModalConfirm" style="background: var(--danger); color: white;">Delete Permanently</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="spinner"></div>
+        <div class="loading-text">Processing...</div>
+    </div>
+
+    <script>
+        // Configuration
+        // Dynamic class registry
+        let CLASS_NAMES = [];     // From manifest.config.names
+        let CLASS_COLORS = {};    // classId -> color from COLOR_PALETTE
+        const COLOR_PALETTE = ['#e74c3c', '#3498db', '#2ecc71', '#f39c12', '#9b59b6', '#1abc9c', '#e67e22', '#16a085', '#c0392b', '#8e44ad', '#27ae60', '#2980b9', '#f1c40f', '#d35400', '#2c3e50'];
+
+        // State
+        const state = {
+            manifest: {},
+            images: [],
+            plates: [],          // Flattened list of all plates with metadata
+            annotations: [],     // All annotations (replaces plates)
+            filteredPlates: [],
+            filteredAnnotations: [],  // Filtered annotations
+            selectedPlates: new Set(),
+            approvedPlates: new Set(),
+            rejectedPlates: new Set(),
+            changes: new Map(),  // plateKey -> {from, to}
+            filters: {
+                selectedClasses: new Set(),  // Set of classIds to show
+                searchTerm: ''
+            },
+            sortBy: 'name',
+            hasChanges: false,
+            currentPage: 1,
+            pageSize: 48,        // Show 48 plates per page (6x8 grid)
+            viewMode: 'crop'     // 'crop' or 'full' - default to crop view for better validation
+        };
+
+        // DOM Elements
+        const els = {
+            annotationGrid: document.getElementById('annotationGrid'),
+            countPending: document.getElementById('countPending'),
+            countApproved: document.getElementById('countApproved'),
+            showingCount: document.getElementById('showingCount'),
+            selectedCount: document.getElementById('selectedCount'),
+            selectedNum: document.getElementById('selectedNum'),
+            selectAll: document.getElementById('selectAll'),
+            batchApprove: document.getElementById('batchApprove'),
+            batchSwap: document.getElementById('batchSwap'),
+            batchDeleteImages: document.getElementById('batchDeleteImages'),
+            saveBtn: document.getElementById('saveBtn'),
+            filterClass: document.getElementById('filterClass'),
+            // filterConf: document.getElementById('filterConf'),  // REMOVED - no confidence filter
+            modal: document.getElementById('previewModal'),
+            modalOverlay: document.getElementById('modalOverlay'),
+            modalContent: document.getElementById('modalContent'),
+            modalClose: document.getElementById('modalClose'),
+            deleteModal: document.getElementById('deleteModal'),
+            deleteModalOverlay: document.getElementById('deleteModalOverlay'),
+            deleteModalClose: document.getElementById('deleteModalClose'),
+            deleteModalCancel: document.getElementById('deleteModalCancel'),
+            deleteModalConfirm: document.getElementById('deleteModalConfirm'),
+            deleteCount: document.getElementById('deleteCount'),
+            deleteFileList: document.getElementById('deleteFileList')
+        };
+
+        // Initialize
+        async function init() {
+            showLoading();
+            try {
+                await loadManifest();
+        
+        // Load class names from manifest
+        CLASS_NAMES = state.manifest.config.names || [];
+        
+        // Assign colors dynamically
+        CLASS_COLORS = {};
+        CLASS_NAMES.forEach((name, idx) => {
+            CLASS_COLORS[idx] = COLOR_PALETTE[idx % COLOR_PALETTE.length];
+        });
+        
+        console.log(`Loaded ${CLASS_NAMES.length} classes:`, CLASS_NAMES);
+        
+                extractAnnotations();
+                updateStats();
+                applyFilters();
+            } catch (e) {
+                console.error('Init error:', e);
+                els.annotationGrid.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">⚠️</div>
+                        <h3>Error loading dataset</h3>
+                        <p>${e.message}</p>
+                    </div>
+                `;
+            } finally {
+                hideLoading();
+            }
+        }
+
+        async function loadManifest() {
+            // Add cache-busting timestamp to prevent browser caching
+            const resp = await fetch(`/api/manifest?t=${Date.now()}`);
+            if (!resp.ok) throw new Error('Failed to load manifest');
+            const data = await resp.json();
+            state.images = data.images || [];
+            state.manifest = data;
+        }
+
+        function extractAnnotations() {
+            state.annotations = [];
+            
+            state.images.forEach(img => {
+                img.annotations.forEach((ann, idx) => {
+                    // Extract all annotations regardless of class
+                    // Generate a confidence score (placeholder - in real implementation
+                    // this would come from model inference or annotation metadata)
+                    const confidence = null;  // No fake confidence
+                    
+                    // Build crop URL for the annotation
+                    const cropUrl = `/api/crop/${img.split}/${img.filename}?x=${ann.x}&y=${ann.y}&w=${ann.width}&h=${ann.height}`;
+                    
+                    state.annotations.push({
+                        key: `${img.id}|${ann.id}`,
+                        imageId: img.id,
+                        imageName: img.filename,
+                        imagePath: img.imagePath,
+                        cropUrl: cropUrl,
+                        split: img.split,
+                        annId: ann.id,
+                        classId: ann.classId,
+                        className: CLASS_NAMES[ann.classId],
+                        confidence: confidence,
+                        bbox: { x: ann.x, y: ann.y, w: ann.width, h: ann.height },
+                        issues: img.issues?.filter(i => i.annotation.id === ann.id) || []
+                    });
+                });
+            });
+            
+            console.log(`Extracted ${state.annotations.length} annotations from ${state.images.length} images`);
+            // Debug: show first annotation
+            if (state.annotations.length > 0) {
+                const debugAnn = state.annotations[0];
+                console.log('Sample annotation:', debugAnn.imageName, 'classId:', debugAnn.classId, 'className:', debugAnn.className);
+            }
+        }
+
+        
+
+        function updateStats() {
+            // Count annotations per class
+            const classCounts = {};
+            let approvedCount = 0;
+            
+            state.annotations.forEach(ann => {
+                const currentClass = getCurrentClass(ann);
+                classCounts[currentClass] = (classCounts[currentClass] || 0) + 1;
+                if (state.approvedPlates.has(ann.key)) approvedCount++;
+            });
+            
+            // Update class-specific stats dynamically
+            const statsContainer = document.querySelector('.stats-grid');
+            if (statsContainer) {
+                // Clear existing class stats (keep first two stat cards)
+                const existingCards = Array.from(statsContainer.querySelectorAll('.stat-card'));
+                if (existingCards.length > 2) {
+                    // Remove old class cards, keep pending/approved
+                    existingCards.slice(0, existingCards.length - 2).forEach(card => card.remove());
+                }
+                
+                // Create stat cards for each class
+                const classCardsHTML = CLASS_NAMES.map((className, classId) => {
+                    const count = classCounts[classId] || 0;
+                    const color = CLASS_COLORS[classId] || '#fff';
+                    return `
+                        <div class="stat-card">
+                            <div class="stat-value" style="color: ${color}">${count}</div>
+                            <div class="stat-label">${className}</div>
+                        </div>
+                    `;
+                }).join('');
+                
+                // Get pending and approved cards
+                const pendingCard = existingCards.find(card => card.textContent.includes('Pending'));
+                const approvedCard = existingCards.find(card => card.textContent.includes('Approved'));
+                
+                // Rebuild stats grid: class cards + pending + approved
+                statsContainer.innerHTML = classCardsHTML + (pendingCard?.outerHTML || '') + (approvedCard?.outerHTML || '');
+            }
+            
+            // Update pending/approved counts
+            const total = state.annotations.length;
+            els.countPending.textContent = total - approvedCount;
+            els.countApproved.textContent = approvedCount;
+        }
+
+        function getCurrentClass(ann) {
+            const change = state.changes.get(ann.key);
+            return change ? change.to : ann.classId;
+        }
+
+        function getConfidenceLevel(conf) {
+            if (conf >= 0.8) return 'high';
+            if (conf >= 0.5) return 'medium';
+            return 'low';
+        }
+
+        function toggleViewMode() {
+            state.viewMode = state.viewMode === 'crop' ? 'full' : 'crop';
+            const btn = document.getElementById('viewToggleBtn');
+            btn.textContent = state.viewMode === 'crop' ? '🔍 Show Full Image' : '🖼️ Show Annotation Crops';
+            renderAnnotations();
+        }
+
+        async function hardRefresh() {
+            console.log('Hard refresh - clearing state and reloading...');
+            state.images = [];
+            state.plates = [];
+            state.changes.clear();
+            state.approvedPlates.clear();
+            state.rejectedPlates.clear();
+            state.selectedPlates.clear();
+            state.hasChanges = false;
+            els.saveBtn.disabled = true;
+            updateSelectionUI();
+            await loadManifest();
+        
+        // Load plate class IDs from config
+        const config = state.manifest.config || {};
+        const names = config.names || [];
+        const classMap = {};
+        names.forEach((name, idx) => {
+            classMap[name.toLowerCase()] = idx;
+        });
+        
+            extractAnnotations();
+            applyFilters();
+            updateStats();
+            console.log(`Reloaded ${state.plates.length} plates`);
+            // Show stats
+            let classCounts = {};
+            state.plates.forEach(p => {
+                classCounts[p.classId] = (classCounts[p.classId] || 0) + 1;
+            });
+            console.log('Class counts:', classCounts);
+        }
+
+        function applyFilters() {
+            state.currentPage = 1; // Reset to first page on filter change
+            let filtered = [...state.annotations];
+            
+            // Multi-class filter
+            const selectedClasses = state.filters.selectedClasses;
+            if (selectedClasses.size > 0) {
+                filtered = filtered.filter(ann => {
+                    const currentClass = getCurrentClass(ann);
+                    return selectedClasses.has(currentClass);
+                });
+            }
+            
+            // Search term filter
+            const searchTerm = state.filters.searchTerm.toLowerCase();
+            if (searchTerm) {
+                filtered = filtered.filter(ann => {
+                    return ann.imageName.toLowerCase().includes(searchTerm) ||
+                           ann.imagePath.toLowerCase().includes(searchTerm);
+                });
+            }
+            
+            // Filter by AI results (if available)
+            const aiFilter = document.getElementById('filterAi')?.value;
+            if (aiFilter && aiFilter !== 'all') {
+                filtered = filtered.filter(ann => {
+                    if (!ann.aiPrediction) return false; // Only show annotations with AI predictions
+                    
+                    if (aiFilter === 'mismatch') return ann.aiPrediction.mismatch;
+                    if (aiFilter === 'match') return !ann.aiPrediction.mismatch;
+                    if (aiFilter === 'highconf') return ann.aiPrediction.confidence > 0.9;
+                    return true;
+                });
+            }
+            
+            // Sort
+            const sortBy = document.getElementById('sortBy')?.value || state.sortBy;
+            filtered.sort((a, b) => {
+                switch (sortBy) {
+                    case 'ai-mismatch':
+                        // Sort by mismatch first, then by confidence descending
+                        const aMismatch = a.aiPrediction?.mismatch ? 1 : 0;
+                        const bMismatch = b.aiPrediction?.mismatch ? 1 : 0;
+                        if (bMismatch !== aMismatch) return bMismatch - aMismatch;
+                        return (b.aiPrediction?.confidence || 0) - (a.aiPrediction?.confidence || 0);
+                    case 'ai-conf-desc':
+                        return (b.aiPrediction?.confidence || 0) - (a.aiPrediction?.confidence || 0);
+                    case 'name':
+                        return a.imageName.localeCompare(b.imageName);
+                    case 'class':
+                        return getCurrentClass(a) - getCurrentClass(b);
+                    default:
+                        return 0;
+                }
+            });
+            
+            state.filteredAnnotations = filtered;
+            renderAnnotations();
+            updateStats();
+        }
+
+        function renderAnnotations() {
+            // Debug: log first plate's class
+            if (state.filteredAnnotations.length > 0) {
+                const first = state.filteredAnnotations[0];
+                console.log('renderAnnotations - first annotation:', first.key, 'classId:', first.classId, 'currentClass:', getCurrentClass(first));
+            }
+            
+            if (state.filteredAnnotations.length === 0) {
+                els.annotationGrid.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">🔍</div>
+                        <h3>No annotations found</h3>
+                        <p>Try adjusting your filters</p>
+                    </div>
+                `;
+                els.showingCount.textContent = 0;
+                return;
+            }
+            
+            // Pagination
+            const startIdx = (state.currentPage - 1) * state.pageSize;
+            const endIdx = Math.min(startIdx + state.pageSize, state.filteredAnnotations.length);
+            const annotationsToShow = state.filteredAnnotations.slice(startIdx, endIdx);
+            
+            els.showingCount.textContent = `${state.filteredAnnotations.length} (page ${state.currentPage} of ${Math.ceil(state.filteredAnnotations.length / state.pageSize)})`;
+            
+            const isCropView = state.viewMode === 'crop';
+            
+            els.annotationGrid.innerHTML = annotationsToShow.map(ann => {
+                const currentClass = getCurrentClass(ann);
+                const classColor = CLASS_COLORS[currentClass] || '#999';
+                const className = CLASS_NAMES[currentClass] || 'Unknown';
+                const isSelected = state.selectedPlates.has(ann.key);
+                const isApproved = state.approvedPlates.has(ann.key);
+                const isRejected = state.rejectedPlates.has(ann.key);
+                const hasChange = state.changes.has(ann.key);
+                const confLevel = getConfidenceLevel(ann.confidence);
+                // AI prediction data
+                const hasAiPrediction = ann.aiPrediction !== undefined;
+                const aiMismatch = hasAiPrediction && ann.aiPrediction.mismatch;
+                const aiClass = hasAiPrediction ? ann.aiPrediction.class : null;
+                const aiConf = hasAiPrediction ? ann.aiPrediction.confidence : null;
+                
+                // Use crop URL in crop view, full image in full view
+                const imgSrc = isCropView ? ann.cropUrl : ann.imagePath;
+                const imgOnload = isCropView ? '' : `onload="positionBbox(this, '${ann.key}')"`;
+                const bboxOverlay = isCropView ? '' : `<div class="annotation-bbox-overlay" id="bbox-${ann.key}" style="display: none; border-color: ${classColor}"></div>`;
+                
+                return `
+                    <div class="annotation-card ${isSelected ? 'selected' : ''} ${isApproved ? 'approved' : ''} ${isRejected ? 'rejected' : ''} ${aiMismatch ? 'ai-mismatch' : ''}" data-key="${ann.key}">
+                        <input type="checkbox" class="annotation-checkbox" ${isSelected ? 'checked' : ''} onchange="toggleSelect('${ann.key}')">
+                        
+                        ${hasAiPrediction ? `
+                            <div class="ai-badge ${aiMismatch ? 'mismatch' : ''}">
+                                <span>🤖 ${aiClass === 'old' ? 'OLD' : 'NEW'}</span>
+                                <div class="ai-conf-bar">
+                                    <div class="ai-conf-fill" style="width: ${(aiConf * 100).toFixed(0)}%"></div>
+                                </div>
+                            </div>
+                        ` : ''}
+                        
+                        ${!hasAiPrediction && isApproved ? '<span class="status-badge approved">Approved</span>' : ''}
+                        ${!hasAiPrediction && isRejected ? '<span class="status-badge rejected">Swapped</span>' : ''}
+                        ${!hasAiPrediction && !isApproved && !isRejected ? '<span class="status-badge pending">Pending</span>' : ''}
+                        
+                        <div class="annotation-image-container ${isCropView ? 'crop-view' : ''}" onclick="previewPlate('${ann.key}')" data-key="${ann.key}">
+                            <img class="annotation-image" src="${imgSrc}" loading="lazy"
+                                 ${imgOnload}
+                                 onerror="this.style.display='none'; this.parentElement.classList.add('no-image');">
+                            ${bboxOverlay}
+                            ${ann.issues.length > 0 ? '<span class="issue-badge">!</span>' : ''}
+                        </div>
+                        
+                        <div class="annotation-info">
+                            <div class="annotation-header">
+                                <span class="annotation-class" style="background-color: ${classColor}">${className}</span>
+                                ${ann.confidence !== null ? `<div class="annotation-confidence ${confLevel}">${(ann.confidence * 100).toFixed(0)}%</div>` : ''}
+                            </div>
+                            <div class="annotation-meta">
+                                <div class="annotation-filename">${ann.imageName}</div>
+                            </div>
+                            <div class="annotation-actions">
+                                <button class="annotation-action-btn approve" onclick="approvePlate('${ann.key}', event)">
+                                    ✓ Keep
+                                </button>
+                                <button class="annotation-action-btn swap" onclick="showClassPicker('${ann.key}', event)">
+                                    ⚙️ Class
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            
+            // Add pagination controls
+            const totalPages = Math.ceil(state.filteredAnnotations.length / state.pageSize);
+            if (totalPages > 1) {
+                els.annotationGrid.innerHTML += `
+                    <div style="grid-column: 1 / -1; display: flex; justify-content: center; align-items: center; gap: var(--space-4); padding: var(--space-6);">
+                        <button class="btn" onclick="changePage(${state.currentPage - 1})" ${state.currentPage === 1 ? 'disabled' : ''}>
+                            ← Previous
+                        </button>
+                        <span style="color: var(--text-secondary);">
+                            Page ${state.currentPage} of ${totalPages}
+                        </span>
+                        <button class="btn" onclick="changePage(${state.currentPage + 1})" ${state.currentPage === totalPages ? 'disabled' : ''}>
+                            Next →
+                        </button>
+                    </div>
+                `;
+            }
+            
+            updateSelectionUI();
+            
+            // Observe all images for lazy loading
+            setTimeout(() => {
+                document.querySelectorAll('.annotation-image').forEach(img => {
+                    bboxObserver.observe(img);
+                });
+            }, 100);
+            
+            // Refresh all bboxes after images load
+            refreshAllBboxes();
+            // And again after a longer delay for slow images
+            setTimeout(refreshAllBboxes, 500);
+            setTimeout(refreshAllBboxes, 1000);
+        }
+
+        window.changePage = function(page) {
+            const totalPages = Math.ceil(state.filteredAnnotations.length / state.pageSize);
+            if (page >= 1 && page <= totalPages) {
+                state.currentPage = page;
+            renderAnnotations();
+                els.annotationGrid.scrollTop = 0;
+                // Refresh bboxes after page change
+                setTimeout(refreshAllBboxes, 200);
+                setTimeout(refreshAllBboxes, 600);
+            }
+        }
+
+        function positionBbox(imgElement, key) {
+            if (!imgElement || !key) return;
+            
+            const plate = state.plates.find(p => p.key === key);
+            if (!plate) return;
+            
+            const bbox = document.getElementById(`bbox-${key}`);
+            if (!bbox) return;
+            
+            // Wait for image to be fully loaded
+            if (!imgElement.complete || imgElement.naturalWidth === 0) {
+                setTimeout(() => positionBbox(imgElement, key), 100);
+                return;
+            }
+            
+            // Get container and image dimensions
+            const container = imgElement.parentElement;
+            const containerW = container.clientWidth;
+            const containerH = container.clientHeight;
+            
+            // Image natural dimensions
+            const imgW = imgElement.naturalWidth;
+            const imgH = imgElement.naturalHeight;
+            
+            // Calculate how image is scaled to fit container (object-fit: contain)
+            const scale = Math.min(containerW / imgW, containerH / imgH);
+            const scaledW = imgW * scale;
+            const scaledH = imgH * scale;
+            
+            // Calculate offsets (image is centered)
+            const offsetX = (containerW - scaledW) / 2;
+            const offsetY = (containerH - scaledH) / 2;
+            
+            // Calculate bbox position in pixels
+            const bx = (plate.bbox.x - plate.bbox.w / 2) * scaledW + offsetX;
+            const by = (plate.bbox.y - plate.bbox.h / 2) * scaledH + offsetY;
+            const bw = plate.bbox.w * scaledW;
+            const bh = plate.bbox.h * scaledH;
+            
+            // Apply to overlay
+            bbox.style.left = `${Math.max(0, bx)}px`;
+            bbox.style.top = `${Math.max(0, by)}px`;
+            bbox.style.width = `${Math.max(2, bw)}px`;
+            bbox.style.height = `${Math.max(2, bh)}px`;
+            bbox.style.display = 'block';
+        }
+
+        // Batch process all visible bboxes
+        window.refreshAllBboxes = function() {
+            setTimeout(() => {
+                document.querySelectorAll('.annotation-image').forEach(img => {
+                    const key = img.parentElement.dataset.key;
+                    if (key) positionBbox(img, key);
+                });
+            }, 100);
+        }
+
+        function toggleSelect(key) {
+            if (state.selectedPlates.has(key)) {
+                state.selectedPlates.delete(key);
+            } else {
+                state.selectedPlates.add(key);
+            }
+            updateSelectionUI();
+            
+            // Update card visual
+            const card = document.querySelector(`[data-key="${key}"]`);
+            if (card) card.classList.toggle('selected', state.selectedPlates.has(key));
+        }
+
+        function updateSelectionUI() {
+            const count = state.selectedPlates.size;
+            els.selectedCount.style.display = count > 0 ? 'inline' : 'none';
+            els.selectedNum.textContent = count;
+            els.batchApprove.disabled = count === 0;
+            els.batchSwap.disabled = count === 0;
+            els.batchDeleteImages.disabled = count === 0;
+            
+            // Update select all checkbox
+            const allSelected = state.filteredAnnotations.length > 0 && 
+                state.filteredAnnotations.every(p => state.selectedPlates.has(p.key));
+            els.selectAll.checked = allSelected;
+        }
+
+        // Delete confirmation modal functions
+        function showDeleteConfirmation() {
+            const selectedKeys = Array.from(state.selectedPlates);
+            if (selectedKeys.length === 0) return;
+            
+            // Get unique images from selected plates
+            const imageIds = new Set();
+            const imageFiles = [];
+            
+            selectedKeys.forEach(key => {
+                const plate = state.plates.find(p => p.key === key);
+                if (plate && !imageIds.has(plate.imageId)) {
+                    imageIds.add(plate.imageId);
+                    const img = state.images.find(i => i.id === plate.imageId);
+                    if (img) {
+                        imageFiles.push({
+                            image: img.filename,
+                            label: img.filename.replace(/\.[^/.]+$/, '') + '.txt'
+                        });
+                    }
+                }
+            });
+            
+            els.deleteCount.textContent = imageFiles.length;
+            els.deleteFileList.innerHTML = imageFiles.map(f => 
+                `<div>${f.image}</div><div style="color: var(--text-tertiary);">└ ${f.label}</div>`
+            ).join('');
+            
+            els.deleteModal.classList.add('active');
+            els.deleteModalOverlay.classList.add('active');
+        }
+        
+        function hideDeleteConfirmation() {
+            els.deleteModal.classList.remove('active');
+            els.deleteModalOverlay.classList.remove('active');
+        }
+        
+        async function executeDeleteImages() {
+            hideDeleteConfirmation();
+            showLoading('Deleting images...', 'Please wait');
+            
+            const selectedKeys = Array.from(state.selectedPlates);
+            const imageIds = new Set();
+            
+            selectedKeys.forEach(key => {
+                const plate = state.plates.find(p => p.key === key);
+                if (plate) imageIds.add(plate.imageId);
+            });
+            
+            const imagesToDelete = Array.from(imageIds);
+            let deleted = 0;
+            let failed = 0;
+            
+            try {
+                for (const imageId of imagesToDelete) {
+                    const img = state.images.find(i => i.id === imageId);
+                    if (!img) continue;
+                    
+                    const resp = await fetch('/api/delete-image', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            split: img.split,
+                            filename: img.filename
+                        })
+                    });
+                    
+                    if (resp.ok) {
+                        deleted++;
+                        // Remove from state
+                        state.images = state.images.filter(i => i.id !== imageId);
+                    } else {
+                        failed++;
+                        console.error('Failed to delete:', img.filename);
+                    }
+                }
+                
+                // Clear selection and refresh
+                state.selectedPlates.clear();
+                extractAnnotations();
+                applyFilters();
+                updateStats();
+                updateSelectionUI();
+                
+                alert(`Deleted ${deleted} image(s).${failed > 0 ? ` Failed: ${failed}` : ''}`);
+                
+            } catch (e) {
+                console.error('Delete error:', e);
+                alert('Error during deletion: ' + e.message);
+            } finally {
+                hideLoading();
+            }
+        }
+
+        function approvePlate(key, event) {
+            event.stopPropagation();
+            state.approvedPlates.add(key);
+            state.rejectedPlates.delete(key);
+            state.hasChanges = true;
+            els.saveBtn.disabled = false;
+            applyFilters();
+        }
+
+        function changeAnnotationClass(key, newClassId, event) {
+            if (event) event.stopPropagation();
+            const plate = state.plates.find(p => p.key === key);
+            if (!plate) return;
+            
+            const currentClass = getCurrentClass(plate);
+            if (currentClass === newClassId) return; // No change
+            
+            state.changes.set(key, { from: currentClass, to: newClassId });
+            state.rejectedPlates.add(key);
+            state.approvedPlates.delete(key);
+            state.hasChanges = true;
+            els.saveBtn.disabled = false;
+            applyFilters();
+        }
+
+        function showClassPicker(key, event) {
+            event.stopPropagation();
+            const plate = state.plates.find(p => p.key === key);
+            if (!plate) return;
+            
+            const currentClass = getCurrentClass(plate);
+            const currentName = CLASS_NAMES[currentClass];
+            
+            // Create a simple prompt-based picker
+            const options = CLASS_NAMES.map((name, idx) => 
+                `${idx}: ${name}${idx === currentClass ? ' (current)' : ''}`
+            ).join('\n');
+            
+            const choice = prompt(
+                `Current class: ${currentName}\n\nSelect new class ID:\n\n${options}`,
+                currentClass
+            );
+            
+            if (choice === null) return; // User cancelled
+            
+            const newClassId = parseInt(choice);
+            if (isNaN(newClassId) || newClassId < 0 || newClassId >= CLASS_NAMES.length) {
+                alert('Invalid class ID. Please enter a number between 0 and ' + (CLASS_NAMES.length - 1));
+                return;
+            }
+            
+            changeAnnotationClass(key, newClassId);
+        }
+
+        function previewPlate(key) {
+            const ann = state.plates.find(p => p.key === key);
+            if (!ann) return;
+            
+            const currentClass = getCurrentClass(ann);
+            const className = CLASS_NAMES[currentClass] || 'Unknown';
+            const classColor = CLASS_COLORS[currentClass] || '#999';
+            
+            els.modalContent.innerHTML = `
+                <div style="position: relative; margin-bottom: var(--space-4);">
+                    <canvas id="previewCanvas" style="max-width: 100%; border-radius: var(--radius-lg);"></canvas>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); margin-bottom: var(--space-4);">
+                    <div style="background: var(--bg-card); padding: var(--space-4); border-radius: var(--radius-lg);">
+                        <div style="font-size: 0.75rem; color: var(--text-tertiary); margin-bottom: var(--space-1);">Current Class</div>
+                        <div style="font-size: 1.25rem; font-weight: 700; color: ${classColor};">
+                            ${className}
+                        </div>
+                    </div>
+                    <div style="background: var(--bg-card); padding: var(--space-4); border-radius: var(--radius-lg);">
+                        ${ann.confidence !== null ? `<div style="font-size: 0.75rem; color: var(--text-tertiary); margin-bottom: var(--space-1);">Confidence</div><div style="font-size: 1.25rem; font-weight: 700;">${(ann.confidence * 100).toFixed(1)}%</div>` : '<div style="font-size: 0.875rem; color: var(--text-tertiary);">No confidence data</div>'}
+                    </div>
+                </div>
+                <div style="background: var(--bg-card); padding: var(--space-4); border-radius: var(--radius-lg);">
+                    <div style="font-size: 0.75rem; color: var(--text-tertiary); margin-bottom: var(--space-2);">Bounding Box</div>
+                    <code style="font-family: 'JetBrains Mono', monospace; font-size: 0.875rem;">
+                        x: ${ann.bbox.x.toFixed(4)}, y: ${ann.bbox.y.toFixed(4)}<br>
+                        w: ${ann.bbox.w.toFixed(4)}, h: ${ann.bbox.h.toFixed(4)}
+                    </code>
+                </div>
+                ${ann.issues.length > 0 ? `
+                    <div style="margin-top: var(--space-4); padding: var(--space-4); background: var(--warning-light); border: 1px solid var(--warning); border-radius: var(--radius-lg);">
+                        <div style="font-weight: 600; color: var(--warning); margin-bottom: var(--space-2);">⚠️ Detected Issues</div>
+                        ${ann.issues.map(i => `<div style="font-size: 0.875rem; color: var(--warning);">• ${i.name}</div>`).join('')}
+                    </div>
+                ` : ''}
+            `;
+            
+            els.modal.classList.add('active');
+            els.modalOverlay.classList.add('active');
+            
+            // Draw image with bbox on canvas
+            setTimeout(() => {
+                const canvas = document.getElementById('previewCanvas');
+                if (!canvas) return;
+                const ctx = canvas.getContext('2d');
+                
+                const img = new Image();
+                img.onload = () => {
+                    // Set canvas size to match image
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    
+                    // Draw image
+                    ctx.drawImage(img, 0, 0);
+                    
+                    // Draw bbox
+                    const bx = (ann.bbox.x - ann.bbox.w/2) * img.width;
+                    const by = (ann.bbox.y - ann.bbox.h/2) * img.height;
+                    const bw = ann.bbox.w * img.width;
+                    const bh = ann.bbox.h * img.height;
+                    
+                    ctx.strokeStyle = classColor;
+                    ctx.lineWidth = Math.max(3, img.width / 300);
+                    ctx.strokeRect(bx, by, bw, bh);
+                    
+                    // Draw label
+                    ctx.fillStyle = classColor;
+                    ctx.fillRect(bx, by - 30, bw, 30);
+                    ctx.fillStyle = '#fff';
+                    ctx.font = `bold ${Math.max(14, img.width/50)}px Inter, sans-serif`;
+                    ctx.fillText(className.toUpperCase(), bx + 5, by - 8);
+                };
+                img.src = ann.imagePath;
+            }, 100);
+        }
+
+        // Batch operations
+        els.selectAll.addEventListener('change', () => {
+            if (els.selectAll.checked) {
+                state.filteredAnnotations.forEach(p => state.selectedPlates.add(p.key));
+            } else {
+                state.filteredAnnotations.forEach(p => state.selectedPlates.delete(p.key));
+            }
+            renderAnnotations();
+        });
+
+        // Select All on Page button
+        document.getElementById('selectPageBtn').addEventListener('click', () => {
+            // Get annotations visible on current page
+            const startIdx = (state.currentPage - 1) * state.pageSize;
+            const endIdx = Math.min(startIdx + state.pageSize, state.filteredAnnotations.length);
+            const annotationsToShow = state.filteredAnnotations.slice(startIdx, endIdx);
+            
+            // Select all annotations on current page
+            annotationsToShow.forEach(p => state.selectedPlates.add(p.key));
+            els.selectAll.checked = true;
+            renderAnnotations();
+        });
+
+        els.batchApprove.addEventListener('click', () => {
+            state.selectedPlates.forEach(key => {
+                state.approvedPlates.add(key);
+                state.rejectedPlates.delete(key);
+            });
+            state.hasChanges = true;
+            els.saveBtn.disabled = false;
+            state.selectedPlates.clear();
+            applyFilters();
+        });
+
+        els.batchSwap.addEventListener('click', () => {
+            if (state.selectedPlates.size === 0) return;
+            
+            // Show class picker for batch reclassification
+            const options = CLASS_NAMES.map((name, idx) => 
+                `${idx}: ${name}`
+            ).join('\n');
+            
+            const choice = prompt(
+                `Reclassify ${state.selectedPlates.size} selected annotation(s).\n\nSelect new class ID:\n\n${options}`
+            );
+            
+            if (choice === null) return; // User cancelled
+            
+            const newClassId = parseInt(choice);
+            if (isNaN(newClassId) || newClassId < 0 || newClassId >= CLASS_NAMES.length) {
+                alert('Invalid class ID. Please enter a number between 0 and ' + (CLASS_NAMES.length - 1));
+                return;
+            }
+            
+            // Apply to all selected
+            let count = 0;
+            state.selectedPlates.forEach(key => {
+                const plate = state.plates.find(p => p.key === key);
+                if (plate) {
+                    const currentClass = getCurrentClass(plate);
+                    if (currentClass !== newClassId) {
+                        state.changes.set(key, { from: currentClass, to: newClassId });
+                        state.rejectedPlates.add(key);
+                        state.approvedPlates.delete(key);
+                        count++;
+                    }
+                }
+            });
+            
+            if (count > 0) {
+                state.hasChanges = true;
+                els.saveBtn.disabled = false;
+                alert(`Reclassified ${count} annotation(s) to ${CLASS_NAMES[newClassId]}`);
+            } else {
+                alert('No annotations were changed (all already have the target class)');
+            }
+            
+            state.selectedPlates.clear();
+            applyFilters();
+        });
+
+        // Batch reclassify all: Convert all annotations of one class to another
+        document.getElementById('batchSwapAllOld').addEventListener('click', () => {
+            // Generic batch reclassification
+            const fromOptions = CLASS_NAMES.map((name, idx) => `${idx}: ${name}`).join('\n');
+            const fromChoice = prompt(`Batch Reclassify All\n\nSelect SOURCE class ID:\n\n${fromOptions}`);
+            
+            if (fromChoice === null) return;
+            const fromClassId = parseInt(fromChoice);
+            if (isNaN(fromClassId) || fromClassId < 0 || fromClassId >= CLASS_NAMES.length) {
+                alert('Invalid source class ID');
+                return;
+            }
+            
+            const toOptions = CLASS_NAMES.map((name, idx) => 
+                `${idx}: ${name}${idx === fromClassId ? ' (same as source - will skip)' : ''}`
+            ).join('\n');
+            const toChoice = prompt(`Reclassify all "${CLASS_NAMES[fromClassId]}" to:\n\n${toOptions}`);
+            
+            if (toChoice === null) return;
+            const toClassId = parseInt(toChoice);
+            if (isNaN(toClassId) || toClassId < 0 || toClassId >= CLASS_NAMES.length) {
+                alert('Invalid target class ID');
+                return;
+            }
+            
+            if (fromClassId === toClassId) {
+                alert('Source and target classes are the same - no changes needed');
+                return;
+            }
+            
+            const fromName = CLASS_NAMES[fromClassId];
+            const toName = CLASS_NAMES[toClassId];
+            
+            if (!confirm(`Reclassify ALL "${fromName}" annotations to "${toName}"?\n\nThis will affect all ${fromName} annotations in the dataset.`)) return;
+            
+            let count = 0;
+            state.plates.forEach(p => {
+                if (getCurrentClass(p) === fromClassId) {
+                    state.changes.set(p.key, { from: fromClassId, to: toClassId });
+                    state.rejectedPlates.add(p.key);
+                    count++;
+                }
+            });
+            
+            if (count > 0) {
+                state.hasChanges = true;
+                els.saveBtn.disabled = false;
+                alert(`Queued ${count} annotation(s) for reclassification from ${fromName} to ${toName}`);
+            } else {
+                alert(`No ${fromName} annotations found in dataset`);
+            }
+            
+            applyFilters();
+        });
+
+        // Remove the second batch swap button handler - it's now covered by the generic one above
+        document.getElementById('batchSwapAllNew').addEventListener('click', () => {
+            // Redirect to the same generic batch reclassification function
+            document.getElementById('batchSwapAllOld').click();
+        });
+
+        // Regenerate manifest
+        document.getElementById('regenerateManifest').addEventListener('click', async () => {
+            if (!confirm('Regenerate manifest from disk?\n\nThis will rescan all label files and may take a moment. Use this if counts seem incorrect.')) return;
+            
+            showLoading('Regenerating manifest...', 'Scanning dataset');
+            try {
+                const resp = await fetch('/api/regenerate', { method: 'POST' });
+                const data = await resp.json();
+                
+                if (data.success) {
+                    alert(`Manifest regenerated!\n\n${data.stats.totalImages} images\n${data.stats.totalObjects} objects`);
+                    await hardRefresh();
+                } else {
+                    throw new Error(data.error || 'Failed');
+                }
+            } catch (e) {
+                alert('Error: ' + e.message);
+            } finally {
+                hideLoading();
+            }
+        });
+
+        // Delete selected images
+        els.batchDeleteImages.addEventListener('click', showDeleteConfirmation);
+        
+        // Delete modal handlers
+        els.deleteModalClose.addEventListener('click', hideDeleteConfirmation);
+        els.deleteModalCancel.addEventListener('click', hideDeleteConfirmation);
+        els.deleteModalOverlay.addEventListener('click', hideDeleteConfirmation);
+        els.deleteModalConfirm.addEventListener('click', executeDeleteImages);
+
+        // Filters
+        els.filterClass.addEventListener('change', applyFilters);
+        // els.filterConf.addEventListener('change', applyFilters);  // REMOVED
+
+        // Sort buttons
+        document.querySelectorAll('.sort-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.sort-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                state.sortBy = btn.dataset.sort;
+                applyFilters();
+            });
+        });
+
+        // Modal
+        els.modalClose.addEventListener('click', () => {
+            els.modal.classList.remove('active');
+            els.modalOverlay.classList.remove('active');
+        });
+        els.modalOverlay.addEventListener('click', () => {
+            els.modal.classList.remove('active');
+            els.modalOverlay.classList.remove('active');
+        });
+
+        // Save changes
+        els.saveBtn.addEventListener('click', async () => {
+            if (state.changes.size === 0) return;
+            
+            showLoading();
+            try {
+                // Group changes by image
+                const imageChanges = new Map();
+                
+                state.changes.forEach((change, key) => {
+                    const [imageId, annId] = key.split('|');
+                    if (!imageChanges.has(imageId)) {
+                        imageChanges.set(imageId, []);
+                    }
+                    imageChanges.get(imageId).push({
+                        annId: parseInt(annId),
+                        from: change.from,
+                        to: change.to
+                    });
+                });
+                
+                const payload = {
+                    changes: Array.from(imageChanges.entries()).map(([imageId, changes]) => ({
+                        imageId,
+                        changes
+                    }))
+                };
+                
+                const resp = await fetch('/api/save-changes', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                if (resp.ok) {
+                    const data = await resp.json();
+                    alert(`Saved ${data.updated} label files successfully!`);
+                    
+                    // IMPORTANT: Update plates with new classIds before clearing changes
+                    state.changes.forEach((change, key) => {
+                        const plate = state.plates.find(p => p.key === key);
+                        if (plate) {
+                            plate.classId = change.to;
+                            plate.className = CLASS_NAMES[change.to];
+                        }
+                    });
+                    
+                    state.changes.clear();
+                    state.hasChanges = false;
+                    state.approvedPlates.clear();
+                    state.rejectedPlates.clear();
+                    state.selectedPlates.clear();
+                    els.saveBtn.disabled = true;
+                    // Hard reload with cache clearing
+                    window.location.href = window.location.href.split('?')[0] + '?t=' + Date.now();
+                } else {
+                    throw new Error('Save failed');
+                }
+            } catch (e) {
+                alert('Error saving: ' + e.message);
+            } finally {
+                hideLoading();
+            }
+        });
+
+        function showLoading() { document.getElementById('loadingOverlay').classList.add('active'); }
+        function hideLoading() { document.getElementById('loadingOverlay').classList.remove('active'); }
+
+        // IntersectionObserver for lazy-loaded images
+        const bboxObserver = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    const img = entry.target;
+                    const key = img.parentElement?.dataset?.key;
+                    if (key && img.complete) {
+                        positionBbox(img, key);
+                    }
+                }
+            });
+        }, { root: els.annotationGrid, threshold: 0.5 });
+
+        // Window resize handler
+        let resizeTimeout;
+        window.addEventListener('resize', () => {
+            clearTimeout(resizeTimeout);
+            resizeTimeout = setTimeout(refreshAllBboxes, 250);
+        });
+
+        // ===== AI MODEL UPLOAD & SCAN =====
+        
+        let aiModelLoaded = false;
+        let aiModelPath = null;
+        
+        // Model upload UI handlers
+        const modelUploadZone = document.getElementById('modelUploadZone');
+        const modelInput = document.getElementById('modelInput');
+        const modelStatus = document.getElementById('modelStatus');
+        const runAiScanBtn = document.getElementById('runAiScanBtn');
+        const confThreshold = document.getElementById('confThreshold');
+        const confValue = document.getElementById('confValue');
+        
+        modelUploadZone.addEventListener('click', () => modelInput.click());
+        modelUploadZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            modelUploadZone.style.borderColor = 'var(--accent)';
+        });
+        modelUploadZone.addEventListener('dragleave', () => {
+            modelUploadZone.style.borderColor = '';
+        });
+        modelUploadZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            modelUploadZone.style.borderColor = '';
+            if (e.dataTransfer.files[0]) uploadModel(e.dataTransfer.files[0]);
+        });
+        modelInput.addEventListener('change', (e) => {
+            if (e.target.files[0]) uploadModel(e.target.files[0]);
+        });
+        
+        // Confidence slider
+        confThreshold.addEventListener('input', () => {
+            confValue.textContent = confThreshold.value + '%';
+        });
+        
+        async function uploadModel(file) {
+            if (!file.name.endsWith('.pt')) {
+                alert('Please upload a .pt model file');
+                return;
+            }
+            
+            showLoading('Uploading model...', 'This may take a moment');
+            
+            const formData = new FormData();
+            formData.append('model', file);
+            
+            try {
+                const resp = await fetch('/api/upload-cls-model', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await resp.json();
+                
+                if (data.success) {
+                    aiModelLoaded = true;
+                    aiModelPath = data.path;
+                    
+                    modelStatus.className = 'model-status loaded';
+                    modelStatus.innerHTML = `
+                        <span class="model-status-icon">✅</span>
+                        <div class="model-status-text">
+                            <div class="model-status-title">${file.name}</div>
+                            <div class="model-status-desc">Model loaded successfully</div>
+                        </div>
+                    `;
+                    
+                    modelUploadZone.style.display = 'none';
+                    document.getElementById('aiSettings').style.display = 'block';
+                    runAiScanBtn.disabled = false;
+                    
+                    console.log('Model uploaded successfully:', data.path);
+                } else {
+                    throw new Error(data.error || 'Upload failed');
+                }
+            } catch (e) {
+                alert('Error uploading model: ' + e.message);
+            } finally {
+                hideLoading();
+            }
+        }
+        
+        // Run AI scan
+        runAiScanBtn.addEventListener('click', runAiScan);
+        
+        async function runAiScan() {
+            if (!aiModelLoaded) return;
+            
+            showLoading('Running AI scan...', 'This may take several minutes');
+            
+            const settings = {
+                split: 'all',  // Scan all plates
+                confThreshold: parseInt(confThreshold.value) / 100,
+                modelPath: aiModelPath
+            };
+            
+            try {
+                const resp = await fetch('/api/auto-fix-start', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(settings)
+                });
+                
+                if (!resp.ok) throw new Error('Failed to start AI scan');
+                
+                // Process stream
+                const reader = resp.body.getReader();
+                const decoder = new TextDecoder();
+                let matches = 0, mismatches = 0;
+                
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    
+                    const lines = decoder.decode(value).split('\n');
+                    for (const line of lines) {
+                        if (line.trim()) {
+                            try {
+                                const data = JSON.parse(line);
+                                
+                                if (data.type === 'result') {
+                                    // Update annotation with AI prediction
+                                    const ann = state.plates.find(p => p.key === `${data.imageId}|${data.plateId}`);
+                                    if (ann) {
+                                        ann.aiPrediction = {
+                                            class: data.aiClass,
+                                            confidence: data.aiConf,
+                                            mismatch: data.mismatch
+                                        };
+                                    }
+                                    
+                                    if (data.mismatch) mismatches++;
+                                    else matches++;
+                                }
+                                
+                                if (data.type === 'complete') {
+                                    console.log('AI scan complete:', data);
+                                    document.getElementById('aiMatches').textContent = matches;
+                                    document.getElementById('aiMismatches').textContent = mismatches;
+                                    document.getElementById('aiStats').style.display = 'block';
+                                }
+                            } catch (e) {
+                                console.error('Parse error:', e);
+                            }
+                        }
+                    }
+                }
+                
+                hideLoading();
+                
+                // Show AI filter and sort options
+                document.getElementById('aiFilterGroup').style.display = 'block';
+                document.getElementById('sortAiConf').style.display = 'block';
+                document.getElementById('sortAiMismatch').style.display = 'block';
+                
+                // Add event listeners for AI filters
+                const filterAi = document.getElementById('filterAi');
+                const sortBy = document.getElementById('sortBy');
+                if (filterAi && !filterAi.dataset.listenerAdded) {
+                    filterAi.addEventListener('change', applyFilters);
+                    filterAi.dataset.listenerAdded = 'true';
+                }
+                if (sortBy && !sortBy.dataset.listenerAdded) {
+                    sortBy.addEventListener('change', applyFilters);
+                    sortBy.dataset.listenerAdded = 'true';
+                }
+                
+                // Auto-sort by mismatches first
+                sortBy.value = 'ai-mismatch';
+                applyFilters();
+                
+                alert(`AI scan complete!\n\nMatches: ${matches}\nMismatches: ${mismatches}\n\nMismatch cards are highlighted and sorted to the top.`);
+                
+            } catch (e) {
+                hideLoading();
+                alert('Error during AI scan: ' + e.message);
+            }
+        }
+
+        // Start
+        init();
+    </script>
+    <script src="/shared-nav.js"></script>
+</body>
+</html>
